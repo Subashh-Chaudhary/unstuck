@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:camera/camera.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
@@ -19,16 +21,23 @@ class CameraScannerScreen extends StatefulWidget {
 }
 
 class _CameraScannerScreenState extends State<CameraScannerScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  List<CameraDescription> _cameras = [];
+  CameraController? _cameraController;
+  bool _isCameraInitialized = false;
   bool _isFlashOn = false;
   bool _isScanning = false;
   double _zoomLevel = 1.0;
+  int _selectedCameraIndex = 0;
+
   late AnimationController _scanAnimationController;
   late Animation<double> _scanLineAnimation;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
     _scanAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
@@ -39,12 +48,148 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
         curve: Curves.easeInOut,
       ),
     );
+
+    _checkPermissionAndInitCamera();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final CameraController? controller = _cameraController;
+
+    if (controller == null || !controller.value.isInitialized) {
+      return;
+    }
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      controller.dispose();
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+        });
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _initCamera();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scanAnimationController.dispose();
+    _cameraController?.dispose();
     super.dispose();
+  }
+
+  Future<void> _checkPermissionAndInitCamera() async {
+    final status = await Permission.camera.status;
+
+    if (status.isGranted) {
+      await _initCamera();
+    } else if (status.isPermanentlyDenied) {
+      await openAppSettings();
+    } else {
+      final requested = await Permission.camera.request();
+      if (requested.isGranted) {
+        await _initCamera();
+      }
+    }
+  }
+
+  Future<void> _initCamera() async {
+    try {
+      _cameras = await availableCameras();
+      if (_cameras.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _isCameraInitialized = false;
+          });
+        }
+        return;
+      }
+
+      if (_selectedCameraIndex >= _cameras.length) {
+        _selectedCameraIndex = 0;
+      }
+
+      final camera = _cameras[_selectedCameraIndex];
+      final controller = CameraController(
+        camera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+
+      _cameraController = controller;
+
+      await controller.initialize();
+
+      if (!mounted) return;
+
+      setState(() {
+        _isCameraInitialized = true;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _toggleFlash() async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) {
+      setState(() {
+        _isFlashOn = !_isFlashOn;
+      });
+      return;
+    }
+
+    try {
+      final newMode = _isFlashOn ? FlashMode.off : FlashMode.torch;
+      await _cameraController!.setFlashMode(newMode);
+      setState(() {
+        _isFlashOn = !_isFlashOn;
+      });
+    } catch (_) {
+      setState(() {
+        _isFlashOn = !_isFlashOn;
+      });
+    }
+  }
+
+  Future<void> _toggleZoom() async {
+    double nextZoom = 1.0;
+    if (_zoomLevel == 1.0) {
+      nextZoom = 2.0;
+    } else if (_zoomLevel == 2.0) {
+      nextZoom = 3.0;
+    } else {
+      nextZoom = 1.0;
+    }
+
+    if (_cameraController != null && _cameraController!.value.isInitialized) {
+      try {
+        final maxZoom = await _cameraController!.getMaxZoomLevel();
+        final minZoom = await _cameraController!.getMinZoomLevel();
+        final targetZoom = nextZoom.clamp(minZoom, maxZoom);
+        await _cameraController!.setZoomLevel(targetZoom);
+      } catch (_) {}
+    }
+
+    setState(() {
+      _zoomLevel = nextZoom;
+    });
+  }
+
+  Future<void> _switchCamera() async {
+    if (_cameras.length <= 1) return;
+    _selectedCameraIndex = (_selectedCameraIndex + 1) % _cameras.length;
+    await _cameraController?.dispose();
+    setState(() {
+      _isCameraInitialized = false;
+    });
+    await _initCamera();
   }
 
   void _triggerScan() async {
@@ -55,7 +200,14 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     _scanAnimationController.repeat(reverse: true);
 
-    // Simulate AI scanning delay
+    // Try capturing a photo frame if camera is live
+    if (_cameraController != null && _cameraController!.value.isInitialized) {
+      try {
+        await _cameraController!.takePicture();
+      } catch (_) {}
+    }
+
+    // AI scanning processing delay
     await Future.delayed(const Duration(seconds: 2));
 
     if (!mounted) return;
@@ -64,10 +216,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       _isScanning = false;
     });
 
-    // Created newly scanned entry
+    // Create newly scanned entry from camera capture / dummy content
     final newEntry = ReadingEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      date: 'JUST NOW · 01:22 AM',
+      date: 'JUST NOW · LIVE SCAN',
       bookTitle: 'Meditations',
       author: 'Marcus Aurelius',
       chapter: 'Book V • Stoic Principles',
@@ -77,7 +229,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
           'Marcus Aurelius argues that persistent internal monologue directly sculpts emotional resilience and character integrity.',
       plainEnglishMeaning:
           'Your thoughts dictate your character. Repeated positive and disciplined thinking builds an unshakeable mind.',
-      tags: ['Stoicism', 'Mindset'],
+      tags: ['Stoicism', 'Mindset', 'Camera Scan'],
       type: EntryType.quote,
       isBookmarked: true,
     );
@@ -94,13 +246,18 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // Simulated Camera Feed Background (Dark Book Page Text Texture)
+          // 1. Live Camera Feed Background (or dark background fallback)
+          Positioned.fill(
+            child: _buildLiveCameraBackground(size),
+          ),
+
+          // 2. Dark Overlay & Static Book Page Card Container
           Positioned.fill(
             child: Container(
-              color: AppColors.surfaceContainerLowest,
+              color: Colors.black.withValues(alpha: 0.35),
               child: Stack(
                 children: [
-                  // Book Page Background Pattern simulation
+                  // Book Page Background Pattern / Dummy Content Card
                   Center(
                     child: Container(
                       constraints: BoxConstraints(
@@ -109,7 +266,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       ),
                       padding: const EdgeInsets.all(28),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF18181B),
+                        color: const Color(0xE618181B), // 90% opacity dark surface
                         borderRadius: AppSpacing.borderRadiusLg,
                         border: Border.all(
                           color: _isScanning
@@ -120,7 +277,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                         boxShadow: [
                           BoxShadow(
                             color: _isScanning
-                                ? AppColors.accentGold.withValues(alpha: 0.15)
+                                ? AppColors.accentGold.withValues(alpha: 0.25)
                                 : Colors.black54,
                             blurRadius: 24,
                             spreadRadius: 2,
@@ -139,13 +296,17 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                                 decoration: BoxDecoration(
                                   color: _isScanning
                                       ? AppColors.accentGold
-                                      : AppColors.outlineVariant,
+                                      : (_isCameraInitialized
+                                          ? Colors.greenAccent
+                                          : AppColors.outlineVariant),
                                   shape: BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'BOOK PAGE TEXT DETECTED',
+                                _isCameraInitialized
+                                    ? 'LIVE CAMERA ACTIVE · PAGE DETECTED'
+                                    : 'BOOK PAGE TEXT DETECTED',
                                 style: AppTypography.labelCaps.copyWith(
                                   color: _isScanning
                                       ? AppColors.accentGold
@@ -202,14 +363,14 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       },
                     ),
 
-                  // Minimal Focus Brackets
+                  // Focus Frame Brackets
                   Center(
                     child: Container(
                       width: isDesktop ? 640 : size.width * 0.88,
                       height: size.height * 0.68,
                       decoration: BoxDecoration(
                         border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.15),
+                          color: AppColors.primary.withValues(alpha: 0.2),
                           width: 1,
                         ),
                       ),
@@ -220,7 +381,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
             ),
           ),
 
-          // Top App Bar Controls
+          // 3. Top App Bar Controls
           Positioned(
             top: 0,
             left: 0,
@@ -246,11 +407,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    onPressed: () {
-                      setState(() {
-                        _isFlashOn = !_isFlashOn;
-                      });
-                    },
+                    onPressed: _toggleFlash,
                     icon: Icon(
                       _isFlashOn ? Icons.flash_on : Icons.flash_off,
                       color: _isFlashOn
@@ -271,13 +428,17 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.menu_book,
+                          _isCameraInitialized
+                              ? Icons.videocam
+                              : Icons.menu_book,
                           size: 14,
                           color: AppColors.primary,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Reading: Meditations',
+                          _isCameraInitialized
+                              ? 'Reading: Meditations (Live Camera)'
+                              : 'Reading: Meditations',
                           style: AppTypography.headlineSmall.copyWith(
                             fontSize: 13,
                             fontStyle: FontStyle.italic,
@@ -287,33 +448,43 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () {
-                      setState(() {
-                        _zoomLevel = _zoomLevel == 1.0 ? 2.0 : 1.0;
-                      });
-                    },
-                    icon: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '${_zoomLevel.toInt()}x',
-                        style: AppTypography.labelCaps.copyWith(
-                          color: AppColors.primary,
-                          fontSize: 10,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_cameras.length > 1)
+                        IconButton(
+                          onPressed: _switchCamera,
+                          icon: const Icon(
+                            Icons.cameraswitch_outlined,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                        ),
+                      IconButton(
+                        onPressed: _toggleZoom,
+                        icon: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: const BoxDecoration(
+                            color: AppColors.surfaceContainerHighest,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${_zoomLevel.toStringAsFixed(0)}x',
+                            style: AppTypography.labelCaps.copyWith(
+                              color: AppColors.primary,
+                              fontSize: 10,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
 
-          // Scanning Overlay Status Banner
+          // 4. Scanning Overlay Status Banner
           if (_isScanning)
             Positioned(
               top: MediaQuery.of(context).padding.top + 70,
@@ -359,7 +530,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               ),
             ),
 
-          // Bottom Controls & Shutter Button
+          // 5. Bottom Controls & Shutter Button
           Positioned(
             bottom: isDesktop ? 40 : 100,
             left: 0,
@@ -369,7 +540,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _isScanning ? 'SCANNING PAGE...' : 'TAP TO EXPLAIN',
+                    _isScanning ? 'SCANNING PAGE...' : 'TAP TO SCAN & EXPLAIN',
                     style: AppTypography.labelCaps.copyWith(
                       color: _isScanning
                           ? AppColors.accentGold
@@ -412,6 +583,41 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLiveCameraBackground(Size size) {
+    if (_isCameraInitialized && _cameraController != null) {
+      final previewSize = _cameraController!.value.previewSize;
+      double width = size.width;
+      double height = size.height;
+
+      if (previewSize != null) {
+        final double sensorAspectRatio = previewSize.height / previewSize.width;
+        width = size.width;
+        height = size.width / sensorAspectRatio;
+
+        if (height < size.height) {
+          height = size.height;
+          width = size.height * sensorAspectRatio;
+        }
+      }
+
+      return ClipRect(
+        child: OverflowBox(
+          maxWidth: double.infinity,
+          maxHeight: double.infinity,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: CameraPreview(_cameraController!),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      color: AppColors.surfaceContainerLowest,
     );
   }
 }
