@@ -27,6 +27,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
   bool _isCameraInitialized = false;
   bool _isFlashOn = false;
   bool _isScanning = false;
+  bool _showContextTip = true;
   double _zoomLevel = 1.0;
   int _selectedCameraIndex = 0;
 
@@ -40,7 +41,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     _scanAnimationController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: const Duration(milliseconds: 1800),
     );
     _scanLineAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
@@ -115,7 +116,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       final camera = _cameras[_selectedCameraIndex];
       final controller = CameraController(
         camera,
-        ResolutionPreset.medium,
+        ResolutionPreset.high,
         enableAudio: false,
       );
 
@@ -200,14 +201,12 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     _scanAnimationController.repeat(reverse: true);
 
-    // Try capturing a photo frame if camera is live
     if (_cameraController != null && _cameraController!.value.isInitialized) {
       try {
         await _cameraController!.takePicture();
       } catch (_) {}
     }
 
-    // AI scanning processing delay
     await Future.delayed(const Duration(seconds: 2));
 
     if (!mounted) return;
@@ -216,7 +215,6 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       _isScanning = false;
     });
 
-    // Create newly scanned entry from camera capture / dummy content
     final newEntry = ReadingEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       date: 'JUST NOW · LIVE SCAN',
@@ -241,267 +239,204 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width >= 900;
+    final paddingTop = MediaQuery.of(context).padding.top;
+
+    // Viewfinder dimensions properly calculated without over-constraining the bottom action panel
+    final frameWidth = isDesktop ? 680.0 : size.width * 0.90;
+    final topOffset = paddingTop + 56;
+    final bottomReserved = isDesktop ? 120.0 : 195.0;
+    final frameHeight = (size.height - topOffset - bottomReserved).clamp(220.0, 640.0);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // 1. Live Camera Feed Background (or dark background fallback)
+          // 1. Live Camera Preview Layer (Full screen background)
           Positioned.fill(
             child: _buildLiveCameraBackground(size),
           ),
 
-          // 2. Dark Overlay & Static Book Page Card Container
+          // 2. Viewfinder Aperture Mask & Sleek Corner Brackets
           Positioned.fill(
-            child: Container(
-              color: Colors.black.withValues(alpha: 0.35),
-              child: Stack(
-                children: [
-                  // Book Page Background Pattern / Dummy Content Card
-                  Center(
-                    child: Container(
-                      constraints: BoxConstraints(
-                        maxWidth: isDesktop ? 600 : size.width * 0.85,
-                        maxHeight: size.height * 0.65,
-                      ),
-                      padding: const EdgeInsets.all(28),
-                      decoration: BoxDecoration(
-                        color: const Color(0xE618181B), // 90% opacity dark surface
-                        borderRadius: AppSpacing.borderRadiusLg,
-                        border: Border.all(
-                          color: _isScanning
-                              ? AppColors.accentGold
-                              : AppColors.cardBorder,
-                          width: _isScanning ? 1.5 : 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _isScanning
-                                ? AppColors.accentGold.withValues(alpha: 0.25)
-                                : Colors.black54,
-                            blurRadius: 24,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: _isScanning
-                                      ? AppColors.accentGold
-                                      : (_isCameraInitialized
-                                          ? Colors.greenAccent
-                                          : AppColors.outlineVariant),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _isCameraInitialized
-                                    ? 'LIVE CAMERA ACTIVE · PAGE DETECTED'
-                                    : 'BOOK PAGE TEXT DETECTED',
-                                style: AppTypography.labelCaps.copyWith(
-                                  color: _isScanning
-                                      ? AppColors.accentGold
-                                      : AppColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            '"The soul becomes dyed with the color of its thoughts. Habituate your mind to noble reflections."',
-                            style: AppTypography.excerptItalic.copyWith(
-                              fontSize: isDesktop ? 24 : 19,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            '— Marcus Aurelius, Meditations Book V',
-                            style: AppTypography.labelMedium.copyWith(
-                              color: AppColors.onSurfaceVariant,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Animated Scanning Line Effect
-                  if (_isScanning)
-                    AnimatedBuilder(
-                      animation: _scanLineAnimation,
-                      builder: (context, child) {
-                        return Positioned(
-                          top: size.height * 0.2 +
-                              (_scanLineAnimation.value * (size.height * 0.45)),
-                          left: 20,
-                          right: 20,
-                          child: Container(
-                            height: 2,
-                            decoration: BoxDecoration(
-                              color: AppColors.accentGold,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.accentGold,
-                                  blurRadius: 12,
-                                  spreadRadius: 2,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                  // Focus Frame Brackets
-                  Center(
-                    child: Container(
-                      width: isDesktop ? 640 : size.width * 0.88,
-                      height: size.height * 0.68,
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            child: CustomPaint(
+              painter: ViewfinderOverlayPainter(
+                overlayColor: Colors.black.withValues(alpha: 0.48),
+                bracketColor: _isScanning
+                    ? AppColors.accentGold
+                    : AppColors.primary,
+                isScanning: _isScanning,
+                topOffset: topOffset,
+                frameWidth: frameWidth,
+                frameHeight: frameHeight,
               ),
             ),
           ),
 
-          // 3. Top App Bar Controls
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                MediaQuery.of(context).padding.top + 8,
-                16,
-                12,
-              ),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.background.withValues(alpha: 0.95),
-                    AppColors.background.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    onPressed: _toggleFlash,
-                    icon: Icon(
-                      _isFlashOn ? Icons.flash_on : Icons.flash_off,
-                      color: _isFlashOn
-                          ? AppColors.accentGold
-                          : AppColors.primary,
+          // 3. Simulator / Demo Mode Center Visual Guide
+          if (!_isCameraInitialized)
+            Positioned(
+              top: topOffset,
+              left: (size.width - frameWidth) / 2,
+              width: frameWidth,
+              height: frameHeight,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  margin: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                      width: 1,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerHighest
-                          .withValues(alpha: 0.8),
-                      borderRadius: AppSpacing.borderRadiusFull,
-                      border: Border.all(color: AppColors.cardBorder),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _isCameraInitialized
-                              ? Icons.videocam
-                              : Icons.menu_book,
-                          size: 14,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _isCameraInitialized
-                              ? 'Reading: Meditations (Live Camera)'
-                              : 'Reading: Meditations',
-                          style: AppTypography.headlineSmall.copyWith(
-                            fontSize: 13,
-                            fontStyle: FontStyle.italic,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_cameras.length > 1)
-                        IconButton(
-                          onPressed: _switchCamera,
-                          icon: const Icon(
-                            Icons.cameraswitch_outlined,
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
+                      Icon(
+                        Icons.center_focus_strong,
+                        size: 38,
+                        color: AppColors.primary.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'ALIGN BOOK PAGE WITHIN VIEWPORT',
+                        style: AppTypography.labelCaps.copyWith(
+                          color: AppColors.primary.withValues(alpha: 0.85),
+                          letterSpacing: 1.5,
+                          fontSize: 11.5,
                         ),
-                      IconButton(
-                        onPressed: _toggleZoom,
-                        icon: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: AppColors.surfaceContainerHighest,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${_zoomLevel.toStringAsFixed(0)}x',
-                            style: AppTypography.labelCaps.copyWith(
-                              color: AppColors.primary,
-                              fontSize: 10,
-                            ),
-                          ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Demo Mode • Camera simulator ready',
+                        style: AppTypography.labelSmall.copyWith(
+                          color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                          fontSize: 10.5,
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
 
-          // 4. Scanning Overlay Status Banner
+          // 4. Animated Laser Scan Line
+          if (_isScanning)
+            AnimatedBuilder(
+              animation: _scanLineAnimation,
+              builder: (context, child) {
+                final currentY = topOffset + 10 + (_scanLineAnimation.value * (frameHeight - 20));
+                final startX = (size.width - frameWidth) / 2;
+
+                return Positioned(
+                  top: currentY,
+                  left: startX + 16,
+                  width: frameWidth - 32,
+                  child: Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentGold,
+                      borderRadius: BorderRadius.circular(2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.accentGold.withValues(alpha: 0.9),
+                          blurRadius: 18,
+                          spreadRadius: 4,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+
+          // 5. Floating Context Guidance Tip Popup (Centered in frame top)
+          if (_showContextTip && !_isScanning)
+            Positioned(
+              top: topOffset + 14,
+              left: (size.width - frameWidth) / 2 + 16,
+              width: frameWidth - 32,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xF21A1A1E),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.accentGold.withValues(alpha: 0.6),
+                    width: 1,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black87,
+                      blurRadius: 16,
+                      spreadRadius: 2,
+                    )
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentGold.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.tips_and_updates_outlined,
+                        color: AppColors.accentGold,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'For better AI context, include surrounding paragraphs before & after the phrase.',
+                        style: AppTypography.labelSmall.copyWith(
+                          color: AppColors.primary,
+                          fontSize: 11,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _showContextTip = false;
+                        });
+                      },
+                      child: Icon(
+                        Icons.close,
+                        size: 16,
+                        color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // 6. Floating Status Banner
           if (_isScanning)
             Positioned(
-              top: MediaQuery.of(context).padding.top + 70,
+              top: topOffset + 14,
               left: 0,
               right: 0,
               child: Center(
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceContainer.withValues(alpha: 0.95),
+                    color: AppColors.surfaceContainer.withValues(alpha: 0.94),
                     borderRadius: AppSpacing.borderRadiusFull,
-                    border: Border.all(color: AppColors.accentGold),
+                    border: Border.all(color: AppColors.accentGold, width: 1.5),
                     boxShadow: const [
                       BoxShadow(
-                        color: Colors.black45,
+                        color: Colors.black87,
                         blurRadius: 16,
+                        spreadRadius: 2,
                       )
                     ],
                   ),
@@ -512,16 +447,17 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                         width: 14,
                         height: 14,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2,
+                          strokeWidth: 2.2,
                           color: AppColors.accentGold,
                         ),
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'Analyzing excerpt with Gemini AI...',
+                        'Analyzing page with Gemini AI...',
                         style: AppTypography.labelSmall.copyWith(
                           color: AppColors.primary,
                           fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -530,55 +466,200 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               ),
             ),
 
-          // 5. Bottom Controls & Shutter Button
+          // 6. Top Bar Header Controls
           Positioned(
-            bottom: isDesktop ? 40 : 100,
+            top: 0,
             left: 0,
             right: 0,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                paddingTop + 6,
+                16,
+                12,
+              ),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.90),
+                    Colors.black.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    _isScanning ? 'SCANNING PAGE...' : 'TAP TO SCAN & EXPLAIN',
-                    style: AppTypography.labelCaps.copyWith(
-                      color: _isScanning
-                          ? AppColors.accentGold
-                          : AppColors.primaryFixedDim,
-                      letterSpacing: 2.0,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      onPressed: _toggleFlash,
+                      icon: Icon(
+                        _isFlashOn ? Icons.flash_on : Icons.flash_off,
+                        color: _isFlashOn
+                            ? AppColors.accentGold
+                            : AppColors.primary,
+                        size: 20,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  GestureDetector(
-                    onTap: _triggerScan,
+                  Flexible(
                     child: Container(
-                      width: 76,
-                      height: 76,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
-                        shape: BoxShape.circle,
+                        color: AppColors.surfaceContainerHighest
+                            .withValues(alpha: 0.75),
+                        borderRadius: AppSpacing.borderRadiusFull,
                         border: Border.all(
-                          color: AppColors.primary,
-                          width: 3,
+                          color: AppColors.cardBorder.withValues(alpha: 0.5),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primaryContainer
-                                .withValues(alpha: 0.4),
-                            blurRadius: 28,
-                            spreadRadius: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _isCameraInitialized
+                                ? Icons.videocam
+                                : Icons.camera_alt_outlined,
+                            size: 13,
+                            color: _isCameraInitialized
+                                ? Colors.greenAccent
+                                : AppColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _isCameraInitialized
+                                  ? 'LIVE CAMERA ACTIVE'
+                                  : 'CAMERA SCANNER',
+                              style: AppTypography.labelCaps.copyWith(
+                                fontSize: 10.5,
+                                letterSpacing: 1.2,
+                                color: AppColors.primary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 34,
-                        color: AppColors.onPrimaryContainer,
-                      ),
                     ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_cameras.length > 1)
+                        Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            onPressed: _switchCamera,
+                            icon: const Icon(
+                              Icons.cameraswitch_outlined,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      GestureDetector(
+                        onTap: _toggleZoom,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.cardBorder.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            '${_zoomLevel.toStringAsFixed(0)}x',
+                            style: AppTypography.labelCaps.copyWith(
+                              color: AppColors.primary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
+            ),
+          ),
+
+          // 7. Bottom Action Panel (Unconstrained vertically to avoid RenderFlex overflow)
+          Positioned(
+            bottom: isDesktop ? 20 : 96,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _isScanning
+                      ? 'SCANNING IN PROGRESS...'
+                      : 'TAP BUTTON TO SCAN PAGE EXCERPT',
+                  style: AppTypography.labelCaps.copyWith(
+                    color: _isScanning
+                        ? AppColors.accentGold
+                        : AppColors.onSurfaceVariant,
+                    letterSpacing: 1.4,
+                    fontSize: 10.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: _triggerScan,
+                  child: Container(
+                    width: 68,
+                    height: 68,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _isScanning
+                            ? AppColors.accentGold
+                            : AppColors.primary,
+                        width: 2.5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (_isScanning
+                                  ? AppColors.accentGold
+                                  : AppColors.primaryContainer)
+                              .withValues(alpha: 0.4),
+                          blurRadius: 24,
+                          spreadRadius: 3,
+                        ),
+                      ],
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: _isScanning
+                            ? AppColors.accentGold
+                            : AppColors.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome,
+                        size: 30,
+                        color: _isScanning
+                            ? Colors.black
+                            : AppColors.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -617,7 +698,124 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     }
 
     return Container(
-      color: AppColors.surfaceContainerLowest,
+      color: const Color(0xFF0C0C0E),
     );
+  }
+}
+
+/// Custom painter to draw semi-transparent vignette mask with a clear rounded cutout frame and gold corner brackets
+class ViewfinderOverlayPainter extends CustomPainter {
+  final Color overlayColor;
+  final Color bracketColor;
+  final bool isScanning;
+  final double topOffset;
+  final double frameWidth;
+  final double frameHeight;
+
+  ViewfinderOverlayPainter({
+    required this.overlayColor,
+    required this.bracketColor,
+    required this.isScanning,
+    required this.topOffset,
+    required this.frameWidth,
+    required this.frameHeight,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(
+      (size.width - frameWidth) / 2,
+      topOffset,
+      frameWidth,
+      frameHeight,
+    );
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
+
+    // Dark semi-transparent background overlay with transparent cutout hole
+    final backgroundPath = Path()
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final cutoutPath = Path()..addRRect(rrect);
+    final overlayPath =
+        Path.combine(PathOperation.difference, backgroundPath, cutoutPath);
+
+    final paint = Paint()
+      ..color = overlayColor
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(overlayPath, paint);
+
+    // Frame outer subtle stroke
+    final borderPaint = Paint()
+      ..color = bracketColor.withValues(alpha: isScanning ? 0.65 : 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawRRect(rrect, borderPaint);
+
+    // Corner brackets (L-shapes at all 4 corners of the cutout)
+    final bracketPaint = Paint()
+      ..color = bracketColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round;
+
+    const cornerLength = 28.0;
+    final left = rect.left;
+    final top = rect.top;
+    final right = rect.right;
+    final bottom = rect.bottom;
+    const rad = 16.0;
+
+    // Top-Left corner bracket
+    canvas.drawPath(
+      Path()
+        ..moveTo(left, top + rad + cornerLength)
+        ..lineTo(left, top + rad)
+        ..arcToPoint(Offset(left + rad, top),
+            radius: const Radius.circular(rad))
+        ..lineTo(left + rad + cornerLength, top),
+      bracketPaint,
+    );
+
+    // Top-Right corner bracket
+    canvas.drawPath(
+      Path()
+        ..moveTo(right - rad - cornerLength, top)
+        ..lineTo(right - rad, top)
+        ..arcToPoint(Offset(right, top + rad),
+            radius: const Radius.circular(rad))
+        ..lineTo(right, top + rad + cornerLength),
+      bracketPaint,
+    );
+
+    // Bottom-Left corner bracket
+    canvas.drawPath(
+      Path()
+        ..moveTo(left, bottom - rad - cornerLength)
+        ..lineTo(left, bottom - rad)
+        ..arcToPoint(Offset(left + rad, bottom),
+            radius: const Radius.circular(rad))
+        ..lineTo(left + rad + cornerLength, bottom),
+      bracketPaint,
+    );
+
+    // Bottom-Right corner bracket
+    canvas.drawPath(
+      Path()
+        ..moveTo(right - rad - cornerLength, bottom)
+        ..lineTo(right - rad, bottom)
+        ..arcToPoint(Offset(right, bottom - rad),
+            radius: const Radius.circular(rad))
+        ..lineTo(right, bottom - rad - cornerLength),
+      bracketPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant ViewfinderOverlayPainter oldDelegate) {
+    return oldDelegate.overlayColor != overlayColor ||
+        oldDelegate.bracketColor != bracketColor ||
+        oldDelegate.isScanning != isScanning ||
+        oldDelegate.topOffset != topOffset ||
+        oldDelegate.frameWidth != frameWidth ||
+        oldDelegate.frameHeight != frameHeight;
   }
 }
