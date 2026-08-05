@@ -5,6 +5,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
 import '../models/reading_entry.dart';
+import '../services/ocr_service.dart';
+import 'passage_selection_screen.dart';
 
 class CameraScannerScreen extends StatefulWidget {
   final Function(ReadingEntry entry) onScanCompleted;
@@ -30,6 +32,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
   bool _showContextTip = true;
   double _zoomLevel = 1.0;
   int _selectedCameraIndex = 0;
+  double _apertureHeight = 210.0;
 
   late AnimationController _scanAnimationController;
   late Animation<double> _scanLineAnimation;
@@ -199,15 +202,28 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       _isScanning = true;
     });
 
+    final size = MediaQuery.of(context).size;
+    final paddingTop = MediaQuery.of(context).padding.top;
+    final topOffset = paddingTop + 70;
+    final topRatio = (topOffset / size.height).clamp(0.0, 1.0);
+    final bottomRatio = ((topOffset + _apertureHeight) / size.height).clamp(0.0, 1.0);
+    final cropNormalizedRect = Rect.fromLTRB(0.05, topRatio, 0.95, bottomRatio);
+
     _scanAnimationController.repeat(reverse: true);
 
+    String capturedImagePath = '';
     if (_cameraController != null && _cameraController!.value.isInitialized) {
       try {
-        await _cameraController!.takePicture();
+        final xFile = await _cameraController!.takePicture();
+        capturedImagePath = xFile.path;
       } catch (_) {}
     }
 
-    await Future.delayed(const Duration(seconds: 2));
+    final ocrService = OcrService();
+    final passageSelection = await ocrService.processImage(
+      capturedImagePath,
+      cropNormalizedRect: cropNormalizedRect,
+    );
 
     if (!mounted) return;
     _scanAnimationController.stop();
@@ -215,24 +231,17 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       _isScanning = false;
     });
 
-    final newEntry = ReadingEntry(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      date: 'JUST NOW · LIVE SCAN',
-      bookTitle: 'Meditations',
-      author: 'Marcus Aurelius',
-      chapter: 'Book V • Stoic Principles',
-      content:
-          '"The soul becomes dyed with the color of its thoughts. Habituate your mind to noble reflections."',
-      analysis:
-          'Marcus Aurelius argues that persistent internal monologue directly sculpts emotional resilience and character integrity.',
-      plainEnglishMeaning:
-          'Your thoughts dictate your character. Repeated positive and disciplined thinking builds an unshakeable mind.',
-      tags: ['Stoicism', 'Mindset', 'Camera Scan'],
-      type: EntryType.quote,
-      isBookmarked: true,
+    final newEntry = await Navigator.of(context).push<ReadingEntry>(
+      MaterialPageRoute(
+        builder: (context) => PassageSelectionScreen(
+          initialSelection: passageSelection,
+        ),
+      ),
     );
 
-    widget.onScanCompleted(newEntry);
+    if (newEntry != null && mounted) {
+      widget.onScanCompleted(newEntry);
+    }
   }
 
   @override
@@ -241,11 +250,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     final isDesktop = size.width >= 900;
     final paddingTop = MediaQuery.of(context).padding.top;
 
-    // Viewfinder dimensions properly calculated without over-constraining the bottom action panel
+    // Focused narrow viewfinder aperture height for scanning specific paragraph excerpts
     final frameWidth = isDesktop ? 680.0 : size.width * 0.90;
-    final topOffset = paddingTop + 56;
-    final bottomReserved = isDesktop ? 120.0 : 195.0;
-    final frameHeight = (size.height - topOffset - bottomReserved).clamp(220.0, 640.0);
+    final topOffset = paddingTop + 70;
+    final frameHeight = _apertureHeight;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -301,7 +309,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'ALIGN BOOK PAGE WITHIN VIEWPORT',
+                        'ALIGN PARAGRAPH OR STUCK PHRASE WITHIN SCANNER',
                         style: AppTypography.labelCaps.copyWith(
                           color: AppColors.primary.withValues(alpha: 0.85),
                           letterSpacing: 1.5,
@@ -596,18 +604,38 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
             ),
           ),
 
-          // 7. Bottom Action Panel (Unconstrained vertically to avoid RenderFlex overflow)
+          // 7. Integrated Action Panel (Positioned directly under scanner aperture frame)
           Positioned(
-            bottom: isDesktop ? 20 : 96,
+            top: topOffset + frameHeight + 16,
             left: 0,
             right: 0,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Aperture height mode selector
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.cardBorder.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildApertureSegmentPill('NARROW', 140.0),
+                      _buildApertureSegmentPill('STANDARD', 210.0),
+                      _buildApertureSegmentPill('WIDE', 280.0),
+                    ],
+                  ),
+                ),
                 Text(
                   _isScanning
-                      ? 'SCANNING IN PROGRESS...'
-                      : 'TAP BUTTON TO SCAN PAGE EXCERPT',
+                      ? 'SCANNING TARGET APERTURE...'
+                      : 'ALIGN STUCK PARAGRAPH & TAP TO SCAN',
                   style: AppTypography.labelCaps.copyWith(
                     color: _isScanning
                         ? AppColors.accentGold
@@ -699,6 +727,35 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     return Container(
       color: const Color(0xFF0C0C0E),
+    );
+  }
+
+  Widget _buildApertureSegmentPill(String label, double heightVal) {
+    final isSelected = (_apertureHeight - heightVal).abs() < 1.0;
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _apertureHeight = heightVal;
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.accentGold : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.labelCaps.copyWith(
+            fontSize: 9.5,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
+            color: isSelected ? Colors.black : AppColors.primary.withValues(alpha: 0.8),
+          ),
+        ),
+      ),
     );
   }
 }

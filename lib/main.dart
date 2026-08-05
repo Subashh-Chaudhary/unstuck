@@ -47,6 +47,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     setState(() {
       _entries.insert(0, newEntry);
       _selectedEntry = newEntry;
+      _currentTabIndex = 0; // Switch to AI Explanation tab
     });
 
     // Automatically show AI Explanation Sheet
