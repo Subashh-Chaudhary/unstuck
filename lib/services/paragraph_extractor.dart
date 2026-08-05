@@ -9,11 +9,7 @@ class ParagraphExtractor {
     if (rawLines.isEmpty) return [];
 
     final sortedLines = List<ParsedTextLine>.from(rawLines)
-      ..sort((a, b) {
-        final topDiff = a.boundingBox.top.compareTo(b.boundingBox.top);
-        if (topDiff.abs() > 8) return topDiff;
-        return a.boundingBox.left.compareTo(b.boundingBox.left);
-      });
+      ..sort((a, b) => a.index.compareTo(b.index));
 
     final paragraphs = <ParsedParagraph>[];
     List<ParsedTextLine> currentGroup = [sortedLines.first];

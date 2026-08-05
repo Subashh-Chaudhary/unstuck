@@ -203,11 +203,23 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     });
 
     final size = MediaQuery.of(context).size;
+    final isDesktop = size.width >= 900;
     final paddingTop = MediaQuery.of(context).padding.top;
-    final topOffset = paddingTop + 70;
+    final paddingBottom = MediaQuery.of(context).padding.bottom;
+    final topHeaderHeight = paddingTop + 60.0;
+    final bottomPanelHeight = isDesktop ? 160.0 : (paddingBottom + 190.0);
+    final availableHeight = size.height - topHeaderHeight - bottomPanelHeight;
+    final topOffset = (topHeaderHeight + (availableHeight - _apertureHeight) / 2)
+        .clamp(topHeaderHeight + 8.0, size.height - bottomPanelHeight - _apertureHeight);
+
+    final frameWidth = isDesktop ? 680.0 : size.width * 0.90;
+    final frameLeft = (size.width - frameWidth) / 2;
+    final leftRatio = (frameLeft / size.width).clamp(0.0, 1.0);
+    final rightRatio = ((frameLeft + frameWidth) / size.width).clamp(0.0, 1.0);
+
     final topRatio = (topOffset / size.height).clamp(0.0, 1.0);
     final bottomRatio = ((topOffset + _apertureHeight) / size.height).clamp(0.0, 1.0);
-    final cropNormalizedRect = Rect.fromLTRB(0.05, topRatio, 0.95, bottomRatio);
+    final cropNormalizedRect = Rect.fromLTRB(leftRatio, topRatio, rightRatio, bottomRatio);
 
     _scanAnimationController.repeat(reverse: true);
 
@@ -223,6 +235,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     final passageSelection = await ocrService.processImage(
       capturedImagePath,
       cropNormalizedRect: cropNormalizedRect,
+      screenSize: size,
     );
 
     if (!mounted) return;
@@ -249,11 +262,16 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width >= 900;
     final paddingTop = MediaQuery.of(context).padding.top;
+    final paddingBottom = MediaQuery.of(context).padding.bottom;
 
     // Focused narrow viewfinder aperture height for scanning specific paragraph excerpts
     final frameWidth = isDesktop ? 680.0 : size.width * 0.90;
-    final topOffset = paddingTop + 70;
     final frameHeight = _apertureHeight;
+    final topHeaderHeight = paddingTop + 60.0;
+    final bottomPanelHeight = isDesktop ? 160.0 : (paddingBottom + 190.0);
+    final availableHeight = size.height - topHeaderHeight - bottomPanelHeight;
+    final topOffset = (topHeaderHeight + (availableHeight - frameHeight) / 2)
+        .clamp(topHeaderHeight + 8.0, size.height - bottomPanelHeight - frameHeight);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -361,10 +379,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               },
             ),
 
-          // 5. Floating Context Guidance Tip Popup (Centered in frame top)
+          // 5. Floating Context Guidance Tip Popup (Fixed statically below top header app bar)
           if (_showContextTip && !_isScanning)
             Positioned(
-              top: topOffset + 14,
+              top: paddingTop + 62.0,
               left: (size.width - frameWidth) / 2 + 16,
               width: frameWidth - 32,
               child: Container(
@@ -427,10 +445,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               ),
             ),
 
-          // 6. Floating Status Banner
+          // 6. Floating Status Banner (Fixed statically below top header app bar)
           if (_isScanning)
             Positioned(
-              top: topOffset + 14,
+              top: paddingTop + 62.0,
               left: 0,
               right: 0,
               child: Center(
@@ -473,6 +491,8 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                 ),
               ),
             ),
+
+
 
           // 6. Top Bar Header Controls
           Positioned(
@@ -604,9 +624,9 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
             ),
           ),
 
-          // 7. Integrated Action Panel (Positioned directly under scanner aperture frame)
+          // 7. Integrated Action Panel (Anchored cleanly above bottom navigation tab bar)
           Positioned(
-            top: topOffset + frameHeight + 16,
+            bottom: isDesktop ? 24.0 : (paddingBottom + 96.0),
             left: 0,
             right: 0,
             child: Column(
