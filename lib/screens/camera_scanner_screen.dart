@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
 import '../models/reading_entry.dart';
+import '../models/scanned_passage.dart';
 import '../services/ocr_service.dart';
 import 'passage_selection_screen.dart';
 
@@ -34,6 +35,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
   double _zoomLevel = 1.0;
   int _selectedCameraIndex = 0;
   double _apertureHeight = 210.0;
+  List<ParsedTextLine>? _activeScannedLines;
 
   late AnimationController _scanAnimationController;
   late Animation<double> _scanLineAnimation;
@@ -201,6 +203,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     if (_isScanning) return;
     setState(() {
       _isScanning = true;
+      _activeScannedLines = null;
     });
 
     final size = MediaQuery.of(context).size;
@@ -250,6 +253,12 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       cropNormalizedRect: cropNormalizedRect,
       screenSize: size,
     );
+
+    if (mounted) {
+      setState(() {
+        _activeScannedLines = passageSelection.allParagraphs.expand((p) => p.lines).toList();
+      });
+    }
 
     final elapsedMs = DateTime.now().difference(startTime).inMilliseconds;
     if (elapsedMs < 1600) {
@@ -397,6 +406,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       frameWidth: frameWidth,
                       frameHeight: frameHeight,
                       isScanning: _isScanning,
+                      detectedLines: _activeScannedLines,
                     ),
                   );
                 },
@@ -958,14 +968,15 @@ class ViewfinderOverlayPainter extends CustomPainter {
   }
 }
 
-/// Custom painter for Google Lens-grade text scanning animation featuring rounded word pills,
-/// 3D radial radar waves, AI neural constellation mesh, and sparkle particles.
+/// Custom painter for Google Lens-grade text scanning animation featuring real OCR bounding box mapping,
+/// dynamic organic word morphing, 3D radial radar waves, AI neural constellation mesh, and sparkle particles.
 class WordLineScanOverlayPainter extends CustomPainter {
   final double scanProgress;
   final double topOffset;
   final double frameWidth;
   final double frameHeight;
   final bool isScanning;
+  final List<ParsedTextLine>? detectedLines;
 
   WordLineScanOverlayPainter({
     required this.scanProgress,
@@ -973,6 +984,7 @@ class WordLineScanOverlayPainter extends CustomPainter {
     required this.frameWidth,
     required this.frameHeight,
     required this.isScanning,
+    this.detectedLines,
   });
 
   @override
@@ -980,7 +992,7 @@ class WordLineScanOverlayPainter extends CustomPainter {
     if (!isScanning) return;
 
     final frameLeft = (size.width - frameWidth) / 2;
-    const marginVertical = 16.0;
+    const marginVertical = 14.0;
     final availableHeight = frameHeight - (marginVertical * 2);
     final laserY =
         topOffset + marginVertical + (scanProgress * availableHeight);
@@ -1026,140 +1038,117 @@ class WordLineScanOverlayPainter extends CustomPainter {
       ).createShader(trailRect);
     canvas.drawRect(trailRect, trailPaint);
 
-    // ==========================================
-    // 3. COMPUTE DYNAMIC LINES & GOOGLE LENS WORD PILLS
-    // ==========================================
-    const double lineStep = 32.0;
-    final lineCount = (availableHeight / lineStep).floor().clamp(3, 7);
-    final actualSpacing = availableHeight / lineCount;
-
     final wordCentersPerLine = <List<Offset>>[];
 
-    for (int i = 0; i < lineCount; i++) {
-      final lineY = topOffset + marginVertical + (i + 0.5) * actualSpacing;
-      final lineTop = lineY - 10;
-      final lineBottom = lineY + 10;
+    if (detectedLines != null && detectedLines!.isNotEmpty) {
+      // ==========================================
+      // USE REAL OCR BOUNDING BOXES FOR WORD PILLS!
+      // ==========================================
+      final lines = detectedLines!;
+      final minTop = lines.map<double>((l) => l.boundingBox.top).reduce(math.min);
+      final maxBottom = lines.map<double>((l) => l.boundingBox.bottom).reduce(math.max);
+      final totalOcrHeight = (maxBottom - minTop).clamp(1.0, 10000.0);
 
-      final isBeamTouching =
-          (laserY >= lineTop - 12 && laserY <= lineBottom + 12);
-      final isScannedPast = laserY > lineBottom + 12;
+      for (int i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final normLineTop = (line.boundingBox.top - minTop) / totalOcrHeight;
+        final lineY =
+            topOffset +
+            marginVertical +
+            (normLineTop * availableHeight).clamp(0.0, availableHeight);
+        final lineTop = lineY - 10;
+        final lineBottom = lineY + 10;
 
-      final wordWidths = _getWordWidthsForLine(i);
-      double currentX = frameLeft + 20;
+        final isBeamTouching =
+            (laserY >= lineTop - 14 && laserY <= lineBottom + 14);
+        final isScannedPast = laserY > lineBottom + 14;
 
-      final lineCenters = <Offset>[];
+        final lineCenters = <Offset>[];
+        final words = line.words;
 
-      for (int wIdx = 0; wIdx < wordWidths.length; wIdx++) {
-        final wWidth = wordWidths[wIdx];
-        if (currentX + wWidth > frameLeft + frameWidth - 20) break;
+        if (words.isNotEmpty) {
+          final minLeft = words.map<double>((w) => w.boundingBox.left).reduce(math.min);
+          final maxRight = words.map<double>((w) => w.boundingBox.right).reduce(math.max);
+          final totalOcrWidth = (maxRight - minLeft).clamp(1.0, 10000.0);
 
-        final wordRect = Rect.fromLTWH(currentX, lineTop, wWidth, 20);
-        final rrect = RRect.fromRectAndRadius(
-          wordRect,
-          const Radius.circular(7),
-        ); // Google Lens soft rounded pill
-        lineCenters.add(Offset(wordRect.left + wWidth / 2, wordRect.top + 10));
+          for (int wIdx = 0; wIdx < words.length; wIdx++) {
+            final word = words[wIdx];
+            final normLeft = (word.boundingBox.left - minLeft) / totalOcrWidth;
+            final normWidth = word.boundingBox.width / totalOcrWidth;
 
-        if (isBeamTouching) {
-          final beamProgressOnLine = ((laserY - (lineTop - 12)) / 32.0).clamp(
-            0.0,
-            1.0,
-          );
-          final wordActivationThreshold = (wIdx + 1) / wordWidths.length;
-          final isWordActive =
-              beamProgressOnLine >= (wordActivationThreshold - 0.45);
+            final wLeft = frameLeft + 20 + normLeft * (frameWidth - 40);
+            final wWidth = (normWidth * (frameWidth - 40)).clamp(28.0, 200.0);
 
-          if (isWordActive) {
-            // Google Lens Active Glowing Word Pill
-            final pillGlowPaint = Paint()
-              ..color = AppColors.accentGold.withValues(alpha: 0.70)
-              ..style = PaintingStyle.fill;
-            canvas.drawRRect(rrect, pillGlowPaint);
-
-            final borderPaint = Paint()
-              ..color = Colors.white
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.8;
-            canvas.drawRRect(rrect, borderPaint);
-
-            // Shimmering white core text line bar
-            final textBar = RRect.fromRectAndRadius(
-              Rect.fromLTWH(currentX + 6, lineTop + 7, wWidth - 12, 6),
-              const Radius.circular(3),
+            _drawSingleWordPill(
+              canvas: canvas,
+              wordRect: Rect.fromLTWH(wLeft, lineTop, wWidth, 20),
+              isBeamTouching: isBeamTouching,
+              isScannedPast: isScannedPast,
+              scanProgress: scanProgress,
+              lineIndex: i,
+              wordIndex: wIdx,
+              totalWordsOnLine: words.length,
+              laserY: laserY,
+              lineTop: lineTop,
+              lineCenters: lineCenters,
             );
-            canvas.drawRRect(textBar, Paint()..color = Colors.white);
-
-            // Floating Sparkle Particles rising upward
-            final particleY =
-                lineTop - 4 - ((scanProgress * 24 + wIdx * 4) % 10);
-            canvas.drawCircle(
-              Offset(currentX + wWidth - 4, particleY),
-              2.2,
-              Paint()..color = Colors.white,
-            );
-            canvas.drawCircle(
-              Offset(currentX + 6, particleY - 3),
-              1.5,
-              Paint()..color = AppColors.accentGold,
-            );
-          } else {
-            // Pill in path of beam
-            final prepPaint = Paint()
-              ..color = AppColors.accentGold.withValues(alpha: 0.20)
-              ..style = PaintingStyle.fill;
-            canvas.drawRRect(rrect, prepPaint);
           }
-        } else if (isScannedPast) {
-          // Google Lens Captured Word Pill (translucent gold selection pill with corner marks)
-          final scannedPillPaint = Paint()
-            ..color = AppColors.accentGold.withValues(alpha: 0.22)
-            ..style = PaintingStyle.fill;
-          canvas.drawRRect(rrect, scannedPillPaint);
-
-          final scannedBorderPaint = Paint()
-            ..color = AppColors.accentGold.withValues(alpha: 0.65)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2;
-          canvas.drawRRect(rrect, scannedBorderPaint);
-
-          final textLinePaint = Paint()
-            ..color = AppColors.accentGold
-            ..style = PaintingStyle.fill;
-          final innerBar = RRect.fromRectAndRadius(
-            Rect.fromLTWH(currentX + 5, lineTop + 8, wWidth - 10, 4),
-            const Radius.circular(2),
-          );
-          canvas.drawRRect(innerBar, textLinePaint);
-
-          // Google Lens Corner Ticks [ ]
-          _drawPillCornerTicks(canvas, wordRect, AppColors.accentGold);
-        } else {
-          // Inactive Google Lens Pill Box Waiting for Beam
-          final inactivePillPaint = Paint()
-            ..color = Colors.white.withValues(alpha: 0.06)
-            ..style = PaintingStyle.fill;
-          canvas.drawRRect(rrect, inactivePillPaint);
-
-          final pendingBorderPaint = Paint()
-            ..color = Colors.white.withValues(alpha: 0.25)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.9;
-          canvas.drawRRect(rrect, pendingBorderPaint);
-
-          final pendingBar = RRect.fromRectAndRadius(
-            Rect.fromLTWH(currentX + 5, lineTop + 8, wWidth - 10, 4),
-            const Radius.circular(2),
-          );
-          canvas.drawRRect(
-            pendingBar,
-            Paint()..color = Colors.white.withValues(alpha: 0.12),
-          );
         }
-
-        currentX += wWidth + 9;
+        wordCentersPerLine.add(lineCenters);
       }
+    } else {
+      // ==========================================
+      // ORGANIC FLUID SCANNING WORD PILLS (DYNAMIC MORPHING)
+      // ==========================================
+      const double lineStep = 32.0;
+      final lineCount = (availableHeight / lineStep).floor().clamp(3, 7);
+      final actualSpacing = availableHeight / lineCount;
 
-      wordCentersPerLine.add(lineCenters);
+      for (int i = 0; i < lineCount; i++) {
+        // Dynamic organic vertical float
+        final lineFloat =
+            math.sin(scanProgress * math.pi * 3.0 + i * 1.2) * 3.0;
+        final lineY =
+            topOffset +
+            marginVertical +
+            (i + 0.5) * actualSpacing +
+            lineFloat;
+        final lineTop = lineY - 10;
+        final lineBottom = lineY + 10;
+
+        final isBeamTouching =
+            (laserY >= lineTop - 14 && laserY <= lineBottom + 14);
+        final isScannedPast = laserY > lineBottom + 14;
+
+        final wordWidths = _getWordWidthsForLine(i);
+        double currentX = frameLeft + 20;
+        final lineCenters = <Offset>[];
+
+        for (int wIdx = 0; wIdx < wordWidths.length; wIdx++) {
+          // Dynamic organic width pulse
+          final widthPulse =
+              math.sin(scanProgress * math.pi * 4.0 + wIdx * 1.5 + i) * 5.0;
+          final wWidth = (wordWidths[wIdx] + widthPulse).clamp(25.0, 180.0);
+          if (currentX + wWidth > frameLeft + frameWidth - 20) break;
+
+          _drawSingleWordPill(
+            canvas: canvas,
+            wordRect: Rect.fromLTWH(currentX, lineTop, wWidth, 20),
+            isBeamTouching: isBeamTouching,
+            isScannedPast: isScannedPast,
+            scanProgress: scanProgress,
+            lineIndex: i,
+            wordIndex: wIdx,
+            totalWordsOnLine: wordWidths.length,
+            laserY: laserY,
+            lineTop: lineTop,
+            lineCenters: lineCenters,
+          );
+
+          currentX += wWidth + 9;
+        }
+        wordCentersPerLine.add(lineCenters);
+      }
     }
 
     // ==========================================
@@ -1182,10 +1171,7 @@ class WordLineScanOverlayPainter extends CustomPainter {
         for (int b = 0; b < lineB.length; b++) {
           final dist = (lineA[a] - lineB[b]).distance;
           if (dist < 75.0) {
-            // Draw neural connector line between word pills
             canvas.drawLine(lineA[a], lineB[b], meshPaint);
-
-            // Junction dot at midpoint
             final midPoint = Offset(
               (lineA[a].dx + lineB[b].dx) / 2,
               (lineA[a].dy + lineB[b].dy) / 2,
@@ -1197,7 +1183,29 @@ class WordLineScanOverlayPainter extends CustomPainter {
     }
 
     // ==========================================
-    // 5. MAIN DUAL-LAYER LASER BEAM
+    // 5. DYNAMIC FLOATING SPARKLES CONSTELLATION
+    // ==========================================
+    for (int p = 0; p < 8; p++) {
+      final sparkX =
+          frameLeft +
+          24 +
+          ((p * 73 + (scanProgress * 150)) % (frameWidth - 48));
+      final sparkY =
+          topOffset +
+          10 +
+          (((scanProgress * 220 + p * 45) % availableHeight));
+      final sparkAlpha = (math.sin(scanProgress * math.pi * 6 + p) * 0.5 + 0.5)
+          .clamp(0.2, 0.9);
+
+      canvas.drawCircle(
+        Offset(sparkX, sparkY),
+        1.8,
+        Paint()..color = Colors.white.withValues(alpha: sparkAlpha),
+      );
+    }
+
+    // ==========================================
+    // 6. MAIN DUAL-LAYER LASER BEAM
     // ==========================================
     final laserLinePaint = Paint()
       ..color = AppColors.accentGold
@@ -1224,6 +1232,136 @@ class WordLineScanOverlayPainter extends CustomPainter {
     );
   }
 
+  void _drawSingleWordPill({
+    required Canvas canvas,
+    required Rect wordRect,
+    required bool isBeamTouching,
+    required bool isScannedPast,
+    required double scanProgress,
+    required int lineIndex,
+    required int wordIndex,
+    required int totalWordsOnLine,
+    required double laserY,
+    required double lineTop,
+    required List<Offset> lineCenters,
+  }) {
+    // Dynamic scale pulse on beam touch
+    double scale = 1.0;
+    if (isBeamTouching) {
+      scale = 1.0 + (math.sin(scanProgress * math.pi * 6 + wordIndex) * 0.08);
+    }
+
+    final center = wordRect.center;
+    final scaledRect = Rect.fromCenter(
+      center: center,
+      width: wordRect.width * scale,
+      height: wordRect.height * scale,
+    );
+    final rrect = RRect.fromRectAndRadius(scaledRect, const Radius.circular(7));
+    lineCenters.add(center);
+
+    if (isBeamTouching) {
+      final beamProgressOnLine = ((laserY - (lineTop - 14)) / 36.0).clamp(
+        0.0,
+        1.0,
+      );
+      final wordActivationThreshold = (wordIndex + 1) / totalWordsOnLine;
+      final isWordActive =
+          beamProgressOnLine >= (wordActivationThreshold - 0.45);
+
+      if (isWordActive) {
+        // Active glowing word pill
+        final pillGlowPaint = Paint()
+          ..color = AppColors.accentGold.withValues(alpha: 0.75)
+          ..style = PaintingStyle.fill;
+        canvas.drawRRect(rrect, pillGlowPaint);
+
+        final borderPaint = Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8;
+        canvas.drawRRect(rrect, borderPaint);
+
+        final textBar = RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            scaledRect.left + 5,
+            scaledRect.top + 7,
+            scaledRect.width - 10,
+            6,
+          ),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(textBar, Paint()..color = Colors.white);
+
+        // Particle spark rising from active pill
+        final sparkY =
+            scaledRect.top - 4 - ((scanProgress * 20 + wordIndex * 3) % 8);
+        canvas.drawCircle(
+          Offset(scaledRect.right - 4, sparkY),
+          2.2,
+          Paint()..color = Colors.white,
+        );
+      } else {
+        final prepPaint = Paint()
+          ..color = AppColors.accentGold.withValues(alpha: 0.20)
+          ..style = PaintingStyle.fill;
+        canvas.drawRRect(rrect, prepPaint);
+      }
+    } else if (isScannedPast) {
+      final scannedPillPaint = Paint()
+        ..color = AppColors.accentGold.withValues(alpha: 0.22)
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(rrect, scannedPillPaint);
+
+      final scannedBorderPaint = Paint()
+        ..color = AppColors.accentGold.withValues(alpha: 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2;
+      canvas.drawRRect(rrect, scannedBorderPaint);
+
+      final textLinePaint = Paint()
+        ..color = AppColors.accentGold
+        ..style = PaintingStyle.fill;
+      final innerBar = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          scaledRect.left + 5,
+          scaledRect.top + 8,
+          scaledRect.width - 10,
+          4,
+        ),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(innerBar, textLinePaint);
+
+      _drawPillCornerTicks(canvas, scaledRect, AppColors.accentGold);
+    } else {
+      final inactivePillPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.06)
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(rrect, inactivePillPaint);
+
+      final pendingBorderPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.25)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9;
+      canvas.drawRRect(rrect, pendingBorderPaint);
+
+      final pendingBar = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          scaledRect.left + 5,
+          scaledRect.top + 8,
+          scaledRect.width - 10,
+          4,
+        ),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(
+        pendingBar,
+        Paint()..color = Colors.white.withValues(alpha: 0.12),
+      );
+    }
+  }
+
   void _drawPillCornerTicks(Canvas canvas, Rect rect, Color color) {
     final tickPaint = Paint()
       ..color = color
@@ -1231,7 +1369,6 @@ class WordLineScanOverlayPainter extends CustomPainter {
       ..strokeWidth = 1.2;
 
     const t = 4.0;
-    // Top-Left tick
     canvas.drawLine(
       Offset(rect.left, rect.top + t),
       Offset(rect.left, rect.top),
@@ -1243,7 +1380,6 @@ class WordLineScanOverlayPainter extends CustomPainter {
       tickPaint,
     );
 
-    // Top-Right tick
     canvas.drawLine(
       Offset(rect.right - t, rect.top),
       Offset(rect.right, rect.top),
@@ -1255,7 +1391,6 @@ class WordLineScanOverlayPainter extends CustomPainter {
       tickPaint,
     );
 
-    // Bottom-Left tick
     canvas.drawLine(
       Offset(rect.left, rect.bottom - t),
       Offset(rect.left, rect.bottom),
@@ -1267,7 +1402,6 @@ class WordLineScanOverlayPainter extends CustomPainter {
       tickPaint,
     );
 
-    // Bottom-Right tick
     canvas.drawLine(
       Offset(rect.right - t, rect.bottom),
       Offset(rect.right, rect.bottom),
@@ -1298,6 +1432,7 @@ class WordLineScanOverlayPainter extends CustomPainter {
         oldDelegate.isScanning != isScanning ||
         oldDelegate.topOffset != topOffset ||
         oldDelegate.frameWidth != frameWidth ||
-        oldDelegate.frameHeight != frameHeight;
+        oldDelegate.frameHeight != frameHeight ||
+        oldDelegate.detectedLines != detectedLines;
   }
 }
