@@ -47,8 +47,6 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
         targetParagraphIndex: paragraphIndex,
         selectedLineIndices: selectedLines,
         targetPhrase: targetPhrase,
-        contextBeforeCount: 2,
-        contextAfterCount: 2,
       );
     });
   }

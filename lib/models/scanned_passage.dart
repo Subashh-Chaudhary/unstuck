@@ -90,21 +90,51 @@ class ScannedPassageSelection {
     this.contextAfterCount = 2,
   });
 
-  /// Computes preceding context paragraphs up to [contextBeforeCount].
-  String get contextBefore {
-    if (targetParagraphIndex <= 0 || contextBeforeCount <= 0) return '';
-    final startIndex = (targetParagraphIndex - contextBeforeCount).clamp(0, allParagraphs.length);
-    final precedingParagraphs = allParagraphs.sublist(startIndex, targetParagraphIndex);
-    return precedingParagraphs.map((p) => p.text.trim()).where((t) => t.isNotEmpty).join('\n\n');
+  /// Extracts all phrases/sentences across the document.
+  List<String> get allPhrases {
+    final phrases = <String>[];
+    final phraseRegex = RegExp(r'[^.!?;]+[.!?;]*');
+    for (final p in allParagraphs) {
+      final matches = phraseRegex.allMatches(p.text);
+      for (final match in matches) {
+        final text = match.group(0)?.trim() ?? '';
+        if (text.isNotEmpty) phrases.add(text);
+      }
+    }
+    return phrases.isNotEmpty ? phrases : [fullPageText.trim()];
   }
 
-  /// Computes following context paragraphs up to [contextAfterCount].
+  /// Computes preceding phrase context up to [contextBeforeCount] phrases.
+  String get contextBefore {
+    if (contextBeforeCount <= 0 || targetPhrase.isEmpty) return '';
+    final phrases = allPhrases;
+    int firstIdx = -1;
+    for (int i = 0; i < phrases.length; i++) {
+      if (phrases[i] == targetPhrase || targetPhrase.contains(phrases[i])) {
+        firstIdx = i;
+        break;
+      }
+    }
+    if (firstIdx <= 0) return '';
+    final start = (firstIdx - contextBeforeCount).clamp(0, phrases.length);
+    return phrases.sublist(start, firstIdx).join(' ');
+  }
+
+  /// Computes following phrase context up to [contextAfterCount] phrases.
   String get contextAfter {
-    if (targetParagraphIndex >= allParagraphs.length - 1 || contextAfterCount <= 0) return '';
-    final startIndex = targetParagraphIndex + 1;
-    final endIndex = (targetParagraphIndex + 1 + contextAfterCount).clamp(0, allParagraphs.length);
-    final followingParagraphs = allParagraphs.sublist(startIndex, endIndex);
-    return followingParagraphs.map((p) => p.text.trim()).where((t) => t.isNotEmpty).join('\n\n');
+    if (contextAfterCount <= 0 || targetPhrase.isEmpty) return '';
+    final phrases = allPhrases;
+    int lastIdx = -1;
+    for (int i = phrases.length - 1; i >= 0; i--) {
+      if (phrases[i] == targetPhrase || targetPhrase.contains(phrases[i])) {
+        lastIdx = i;
+        break;
+      }
+    }
+    if (lastIdx < 0 || lastIdx >= phrases.length - 1) return '';
+    final start = lastIdx + 1;
+    final end = (lastIdx + 1 + contextAfterCount).clamp(0, phrases.length);
+    return phrases.sublist(start, end).join(' ');
   }
 
   /// Full combined text with target phrase clearly demarcated.
