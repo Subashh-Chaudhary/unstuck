@@ -52,11 +52,26 @@ class ParagraphExtractor {
 
       double top = pIdx * 100.0;
       for (final line in linesStr) {
+        final wordsStr = line.split(RegExp(r'\s+'));
+        final lineWords = <ParsedWord>[];
+        double wordLeft = 20.0;
+        const double avgCharWidth = 7.5;
+
+        for (final w in wordsStr) {
+          final wordWidth = (w.length * avgCharWidth).clamp(20.0, 180.0);
+          lineWords.add(ParsedWord(
+            text: w,
+            boundingBox: Rect.fromLTWH(wordLeft, top, wordWidth, 22),
+          ));
+          wordLeft += wordWidth + 8.0;
+        }
+
         final parsedLine = ParsedTextLine(
           index: lineCounter++,
           text: line,
-          boundingBox: Rect.fromLTWH(20, top, 300, 24),
+          boundingBox: Rect.fromLTWH(20, top, (wordLeft - 20).clamp(60.0, 340.0), 24),
           paragraphIndex: paragraphs.length,
+          words: lineWords,
         );
         groupLines.add(parsedLine);
         top += 28.0;
@@ -99,6 +114,7 @@ class ParagraphExtractor {
       text: l.text,
       boundingBox: l.boundingBox,
       paragraphIndex: paragraphIndex,
+      words: l.words,
     )).toList();
 
     return ParsedParagraph(

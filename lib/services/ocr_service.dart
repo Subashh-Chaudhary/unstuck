@@ -30,11 +30,17 @@ class OcrService {
 
         for (final block in recognizedText.blocks) {
           for (final line in block.lines) {
+            final words = line.elements.map((e) => ParsedWord(
+              text: e.text,
+              boundingBox: e.boundingBox,
+            )).toList();
+
             allLines.add(ParsedTextLine(
               index: globalLineIndex++,
               text: line.text,
               boundingBox: line.boundingBox,
               paragraphIndex: 0,
+              words: words,
             ));
           }
         }

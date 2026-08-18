@@ -1,17 +1,40 @@
 import 'dart:ui';
 
+/// Represents an individual recognized word element with its bounding box coordinates.
+class ParsedWord {
+  final String text;
+  final Rect boundingBox;
+
+  const ParsedWord({
+    required this.text,
+    required this.boundingBox,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'text': text,
+        'boundingBox': {
+          'left': boundingBox.left,
+          'top': boundingBox.top,
+          'right': boundingBox.right,
+          'bottom': boundingBox.bottom,
+        },
+      };
+}
+
 /// Represents an individual recognized line of text with its bounding box coordinates.
 class ParsedTextLine {
   final int index;
   final String text;
   final Rect boundingBox;
   final int paragraphIndex;
+  final List<ParsedWord> words;
 
   const ParsedTextLine({
     required this.index,
     required this.text,
     required this.boundingBox,
     required this.paragraphIndex,
+    this.words = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -24,6 +47,7 @@ class ParsedTextLine {
           'bottom': boundingBox.bottom,
         },
         'paragraphIndex': paragraphIndex,
+        'words': words.map((w) => w.toJson()).toList(),
       };
 }
 

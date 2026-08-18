@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -209,8 +210,11 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     final topHeaderHeight = paddingTop + 60.0;
     final bottomPanelHeight = isDesktop ? 160.0 : (paddingBottom + 190.0);
     final availableHeight = size.height - topHeaderHeight - bottomPanelHeight;
-    final topOffset = (topHeaderHeight + (availableHeight - _apertureHeight) / 2)
-        .clamp(topHeaderHeight + 8.0, size.height - bottomPanelHeight - _apertureHeight);
+    final topOffset =
+        (topHeaderHeight + (availableHeight - _apertureHeight) / 2).clamp(
+          topHeaderHeight + 8.0,
+          size.height - bottomPanelHeight - _apertureHeight,
+        );
 
     final frameWidth = isDesktop ? 680.0 : size.width * 0.90;
     final frameLeft = (size.width - frameWidth) / 2;
@@ -218,10 +222,19 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     final rightRatio = ((frameLeft + frameWidth) / size.width).clamp(0.0, 1.0);
 
     final topRatio = (topOffset / size.height).clamp(0.0, 1.0);
-    final bottomRatio = ((topOffset + _apertureHeight) / size.height).clamp(0.0, 1.0);
-    final cropNormalizedRect = Rect.fromLTRB(leftRatio, topRatio, rightRatio, bottomRatio);
+    final bottomRatio = ((topOffset + _apertureHeight) / size.height).clamp(
+      0.0,
+      1.0,
+    );
+    final cropNormalizedRect = Rect.fromLTRB(
+      leftRatio,
+      topRatio,
+      rightRatio,
+      bottomRatio,
+    );
 
     _scanAnimationController.repeat(reverse: true);
+    final startTime = DateTime.now();
 
     String capturedImagePath = '';
     if (_cameraController != null && _cameraController!.value.isInitialized) {
@@ -238,6 +251,11 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       screenSize: size,
     );
 
+    final elapsedMs = DateTime.now().difference(startTime).inMilliseconds;
+    if (elapsedMs < 1600) {
+      await Future.delayed(Duration(milliseconds: 1600 - elapsedMs));
+    }
+
     if (!mounted) return;
     _scanAnimationController.stop();
     setState(() {
@@ -246,14 +264,25 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     final newEntry = await Navigator.of(context).push<ReadingEntry>(
       MaterialPageRoute(
-        builder: (context) => PassageSelectionScreen(
-          initialSelection: passageSelection,
-        ),
+        builder: (context) =>
+            PassageSelectionScreen(initialSelection: passageSelection),
       ),
     );
 
     if (newEntry != null && mounted) {
       widget.onScanCompleted(newEntry);
+    }
+  }
+
+  String _getScanHudMessage(double progress) {
+    if (progress < 0.25) {
+      return '🔍 GOOGLE LENS OCR • SEARCHING TEXT...';
+    } else if (progress < 0.60) {
+      return '⚡ DETECTING WORD PILLS & LINE NODES...';
+    } else if (progress < 0.85) {
+      return '🧠 NEURAL MESH • CLUSTERING PARAGRAPHS...';
+    } else {
+      return '✨ PASSAGE LOCKED & EXTRACTED!';
     }
   }
 
@@ -271,16 +300,17 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     final bottomPanelHeight = isDesktop ? 160.0 : (paddingBottom + 190.0);
     final availableHeight = size.height - topHeaderHeight - bottomPanelHeight;
     final topOffset = (topHeaderHeight + (availableHeight - frameHeight) / 2)
-        .clamp(topHeaderHeight + 8.0, size.height - bottomPanelHeight - frameHeight);
+        .clamp(
+          topHeaderHeight + 8.0,
+          size.height - bottomPanelHeight - frameHeight,
+        );
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
           // 1. Live Camera Preview Layer (Full screen background)
-          Positioned.fill(
-            child: _buildLiveCameraBackground(size),
-          ),
+          Positioned.fill(child: _buildLiveCameraBackground(size)),
 
           // 2. Viewfinder Aperture Mask & Sleek Corner Brackets
           Positioned.fill(
@@ -307,7 +337,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               height: frameHeight,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 16,
+                  ),
                   margin: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.35),
@@ -339,7 +372,9 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       Text(
                         'Demo Mode • Camera simulator ready',
                         style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: AppColors.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
                           fontSize: 10.5,
                         ),
                       ),
@@ -349,34 +384,23 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               ),
             ),
 
-          // 4. Animated Laser Scan Line
+          // 4. Animated Line & Word Active Scanning Layer
           if (_isScanning)
-            AnimatedBuilder(
-              animation: _scanLineAnimation,
-              builder: (context, child) {
-                final currentY = topOffset + 10 + (_scanLineAnimation.value * (frameHeight - 20));
-                final startX = (size.width - frameWidth) / 2;
-
-                return Positioned(
-                  top: currentY,
-                  left: startX + 16,
-                  width: frameWidth - 32,
-                  child: Container(
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: AppColors.accentGold,
-                      borderRadius: BorderRadius.circular(2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.accentGold.withValues(alpha: 0.9),
-                          blurRadius: 18,
-                          spreadRadius: 4,
-                        ),
-                      ],
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _scanLineAnimation,
+                builder: (context, child) {
+                  return CustomPaint(
+                    painter: WordLineScanOverlayPainter(
+                      scanProgress: _scanLineAnimation.value,
+                      topOffset: topOffset,
+                      frameWidth: frameWidth,
+                      frameHeight: frameHeight,
+                      isScanning: _isScanning,
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
 
           // 5. Floating Context Guidance Tip Popup (Fixed statically below top header app bar)
@@ -386,7 +410,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               left: (size.width - frameWidth) / 2 + 16,
               width: frameWidth - 32,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xF21A1A1E),
                   borderRadius: BorderRadius.circular(12),
@@ -399,7 +426,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       color: Colors.black87,
                       blurRadius: 16,
                       spreadRadius: 2,
-                    )
+                    ),
                   ],
                 ),
                 child: Row(
@@ -437,7 +464,9 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       child: Icon(
                         Icons.close,
                         size: 16,
-                        color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                        color: AppColors.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
                     ),
                   ],
@@ -445,54 +474,71 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
               ),
             ),
 
-          // 6. Floating Status Banner (Fixed statically below top header app bar)
+          // 6. Dynamic Scanning HUD Status Banner (Fixed statically below top header app bar)
           if (_isScanning)
             Positioned(
               top: paddingTop + 62.0,
               left: 0,
               right: 0,
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceContainer.withValues(alpha: 0.94),
-                    borderRadius: AppSpacing.borderRadiusFull,
-                    border: Border.all(color: AppColors.accentGold, width: 1.5),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black87,
-                        blurRadius: 16,
-                        spreadRadius: 2,
-                      )
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
+              child: AnimatedBuilder(
+                animation: _scanLineAnimation,
+                builder: (context, child) {
+                  final message = _getScanHudMessage(_scanLineAnimation.value);
+                  return Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainer.withValues(
+                          alpha: 0.94,
+                        ),
+                        borderRadius: AppSpacing.borderRadiusFull,
+                        border: Border.all(
                           color: AppColors.accentGold,
+                          width: 1.5,
                         ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black87,
+                            blurRadius: 16,
+                            spreadRadius: 2,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Analyzing page with Gemini AI...',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: AppColors.accentGold,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Text(
+                              message,
+                              key: ValueKey<String>(message),
+                              style: AppTypography.labelSmall.copyWith(
+                                color: AppColors.primary,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
             ),
-
-
 
           // 6. Top Bar Header Controls
           Positioned(
@@ -500,12 +546,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
             left: 0,
             right: 0,
             child: Container(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                paddingTop + 6,
-                16,
-                12,
-              ),
+              padding: EdgeInsets.fromLTRB(16, paddingTop + 6, 16, 12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -538,10 +579,13 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                   Flexible(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerHighest
-                            .withValues(alpha: 0.75),
+                        color: AppColors.surfaceContainerHighest.withValues(
+                          alpha: 0.75,
+                        ),
                         borderRadius: AppSpacing.borderRadiusFull,
                         border: Border.all(
                           color: AppColors.cardBorder.withValues(alpha: 0.5),
@@ -604,7 +648,9 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                             color: Colors.black.withValues(alpha: 0.45),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppColors.cardBorder.withValues(alpha: 0.5),
+                              color: AppColors.cardBorder.withValues(
+                                alpha: 0.5,
+                              ),
                             ),
                           ),
                           child: Text(
@@ -635,7 +681,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                 // Aperture height mode selector
                 Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(20),
@@ -681,10 +730,11 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (_isScanning
-                                  ? AppColors.accentGold
-                                  : AppColors.primaryContainer)
-                              .withValues(alpha: 0.4),
+                          color:
+                              (_isScanning
+                                      ? AppColors.accentGold
+                                      : AppColors.primaryContainer)
+                                  .withValues(alpha: 0.4),
                           blurRadius: 24,
                           spreadRadius: 3,
                         ),
@@ -745,9 +795,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       );
     }
 
-    return Container(
-      color: const Color(0xFF0C0C0E),
-    );
+    return Container(color: const Color(0xFF0C0C0E));
   }
 
   Widget _buildApertureSegmentPill(String label, double heightVal) {
@@ -772,7 +820,9 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
             fontSize: 9.5,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.0,
-            color: isSelected ? Colors.black : AppColors.primary.withValues(alpha: 0.8),
+            color: isSelected
+                ? Colors.black
+                : AppColors.primary.withValues(alpha: 0.8),
           ),
         ),
       ),
@@ -812,8 +862,11 @@ class ViewfinderOverlayPainter extends CustomPainter {
     final backgroundPath = Path()
       ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     final cutoutPath = Path()..addRRect(rrect);
-    final overlayPath =
-        Path.combine(PathOperation.difference, backgroundPath, cutoutPath);
+    final overlayPath = Path.combine(
+      PathOperation.difference,
+      backgroundPath,
+      cutoutPath,
+    );
 
     final paint = Paint()
       ..color = overlayColor
@@ -846,8 +899,10 @@ class ViewfinderOverlayPainter extends CustomPainter {
       Path()
         ..moveTo(left, top + rad + cornerLength)
         ..lineTo(left, top + rad)
-        ..arcToPoint(Offset(left + rad, top),
-            radius: const Radius.circular(rad))
+        ..arcToPoint(
+          Offset(left + rad, top),
+          radius: const Radius.circular(rad),
+        )
         ..lineTo(left + rad + cornerLength, top),
       bracketPaint,
     );
@@ -857,8 +912,10 @@ class ViewfinderOverlayPainter extends CustomPainter {
       Path()
         ..moveTo(right - rad - cornerLength, top)
         ..lineTo(right - rad, top)
-        ..arcToPoint(Offset(right, top + rad),
-            radius: const Radius.circular(rad))
+        ..arcToPoint(
+          Offset(right, top + rad),
+          radius: const Radius.circular(rad),
+        )
         ..lineTo(right, top + rad + cornerLength),
       bracketPaint,
     );
@@ -868,8 +925,10 @@ class ViewfinderOverlayPainter extends CustomPainter {
       Path()
         ..moveTo(left, bottom - rad - cornerLength)
         ..lineTo(left, bottom - rad)
-        ..arcToPoint(Offset(left + rad, bottom),
-            radius: const Radius.circular(rad))
+        ..arcToPoint(
+          Offset(left + rad, bottom),
+          radius: const Radius.circular(rad),
+        )
         ..lineTo(left + rad + cornerLength, bottom),
       bracketPaint,
     );
@@ -879,8 +938,10 @@ class ViewfinderOverlayPainter extends CustomPainter {
       Path()
         ..moveTo(right - rad - cornerLength, bottom)
         ..lineTo(right - rad, bottom)
-        ..arcToPoint(Offset(right, bottom - rad),
-            radius: const Radius.circular(rad))
+        ..arcToPoint(
+          Offset(right, bottom - rad),
+          radius: const Radius.circular(rad),
+        )
         ..lineTo(right, bottom - rad - cornerLength),
       bracketPaint,
     );
@@ -890,6 +951,350 @@ class ViewfinderOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant ViewfinderOverlayPainter oldDelegate) {
     return oldDelegate.overlayColor != overlayColor ||
         oldDelegate.bracketColor != bracketColor ||
+        oldDelegate.isScanning != isScanning ||
+        oldDelegate.topOffset != topOffset ||
+        oldDelegate.frameWidth != frameWidth ||
+        oldDelegate.frameHeight != frameHeight;
+  }
+}
+
+/// Custom painter for Google Lens-grade text scanning animation featuring rounded word pills,
+/// 3D radial radar waves, AI neural constellation mesh, and sparkle particles.
+class WordLineScanOverlayPainter extends CustomPainter {
+  final double scanProgress;
+  final double topOffset;
+  final double frameWidth;
+  final double frameHeight;
+  final bool isScanning;
+
+  WordLineScanOverlayPainter({
+    required this.scanProgress,
+    required this.topOffset,
+    required this.frameWidth,
+    required this.frameHeight,
+    required this.isScanning,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!isScanning) return;
+
+    final frameLeft = (size.width - frameWidth) / 2;
+    const marginVertical = 16.0;
+    final availableHeight = frameHeight - (marginVertical * 2);
+    final laserY =
+        topOffset + marginVertical + (scanProgress * availableHeight);
+
+    final centerX = frameLeft + frameWidth / 2;
+    final centerY = topOffset + frameHeight / 2;
+
+    // ==========================================
+    // 1. RADIAL RADAR WAVE RIPPLES (Google Lens 3D Depth Radar)
+    // ==========================================
+    final maxRadius =
+        math.sqrt(frameWidth * frameWidth + frameHeight * frameHeight) / 1.8;
+    for (int r = 0; r < 3; r++) {
+      final ringProgress = ((scanProgress + (r * 0.33)) % 1.0);
+      final radius = ringProgress * maxRadius;
+      final ringAlpha = (1.0 - ringProgress).clamp(0.0, 0.45);
+
+      final radarPaint = Paint()
+        ..color = AppColors.accentGold.withValues(alpha: ringAlpha * 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+      canvas.drawCircle(Offset(centerX, centerY), radius, radarPaint);
+    }
+
+    // ==========================================
+    // 2. SWEEPING LIGHT CURTAIN (Laser Trail)
+    // ==========================================
+    const trailHeight = 44.0;
+    final trailRect = Rect.fromLTRB(
+      frameLeft + 8,
+      (laserY - trailHeight).clamp(topOffset + 4, topOffset + frameHeight - 4),
+      frameLeft + frameWidth - 8,
+      laserY.clamp(topOffset + 4, topOffset + frameHeight - 4),
+    );
+    final trailPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          AppColors.accentGold.withValues(alpha: 0.0),
+          AppColors.accentGold.withValues(alpha: 0.28),
+        ],
+      ).createShader(trailRect);
+    canvas.drawRect(trailRect, trailPaint);
+
+    // ==========================================
+    // 3. COMPUTE DYNAMIC LINES & GOOGLE LENS WORD PILLS
+    // ==========================================
+    const double lineStep = 32.0;
+    final lineCount = (availableHeight / lineStep).floor().clamp(3, 7);
+    final actualSpacing = availableHeight / lineCount;
+
+    final wordCentersPerLine = <List<Offset>>[];
+
+    for (int i = 0; i < lineCount; i++) {
+      final lineY = topOffset + marginVertical + (i + 0.5) * actualSpacing;
+      final lineTop = lineY - 10;
+      final lineBottom = lineY + 10;
+
+      final isBeamTouching =
+          (laserY >= lineTop - 12 && laserY <= lineBottom + 12);
+      final isScannedPast = laserY > lineBottom + 12;
+
+      final wordWidths = _getWordWidthsForLine(i);
+      double currentX = frameLeft + 20;
+
+      final lineCenters = <Offset>[];
+
+      for (int wIdx = 0; wIdx < wordWidths.length; wIdx++) {
+        final wWidth = wordWidths[wIdx];
+        if (currentX + wWidth > frameLeft + frameWidth - 20) break;
+
+        final wordRect = Rect.fromLTWH(currentX, lineTop, wWidth, 20);
+        final rrect = RRect.fromRectAndRadius(
+          wordRect,
+          const Radius.circular(7),
+        ); // Google Lens soft rounded pill
+        lineCenters.add(Offset(wordRect.left + wWidth / 2, wordRect.top + 10));
+
+        if (isBeamTouching) {
+          final beamProgressOnLine = ((laserY - (lineTop - 12)) / 32.0).clamp(
+            0.0,
+            1.0,
+          );
+          final wordActivationThreshold = (wIdx + 1) / wordWidths.length;
+          final isWordActive =
+              beamProgressOnLine >= (wordActivationThreshold - 0.45);
+
+          if (isWordActive) {
+            // Google Lens Active Glowing Word Pill
+            final pillGlowPaint = Paint()
+              ..color = AppColors.accentGold.withValues(alpha: 0.70)
+              ..style = PaintingStyle.fill;
+            canvas.drawRRect(rrect, pillGlowPaint);
+
+            final borderPaint = Paint()
+              ..color = Colors.white
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.8;
+            canvas.drawRRect(rrect, borderPaint);
+
+            // Shimmering white core text line bar
+            final textBar = RRect.fromRectAndRadius(
+              Rect.fromLTWH(currentX + 6, lineTop + 7, wWidth - 12, 6),
+              const Radius.circular(3),
+            );
+            canvas.drawRRect(textBar, Paint()..color = Colors.white);
+
+            // Floating Sparkle Particles rising upward
+            final particleY =
+                lineTop - 4 - ((scanProgress * 24 + wIdx * 4) % 10);
+            canvas.drawCircle(
+              Offset(currentX + wWidth - 4, particleY),
+              2.2,
+              Paint()..color = Colors.white,
+            );
+            canvas.drawCircle(
+              Offset(currentX + 6, particleY - 3),
+              1.5,
+              Paint()..color = AppColors.accentGold,
+            );
+          } else {
+            // Pill in path of beam
+            final prepPaint = Paint()
+              ..color = AppColors.accentGold.withValues(alpha: 0.20)
+              ..style = PaintingStyle.fill;
+            canvas.drawRRect(rrect, prepPaint);
+          }
+        } else if (isScannedPast) {
+          // Google Lens Captured Word Pill (translucent gold selection pill with corner marks)
+          final scannedPillPaint = Paint()
+            ..color = AppColors.accentGold.withValues(alpha: 0.22)
+            ..style = PaintingStyle.fill;
+          canvas.drawRRect(rrect, scannedPillPaint);
+
+          final scannedBorderPaint = Paint()
+            ..color = AppColors.accentGold.withValues(alpha: 0.65)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2;
+          canvas.drawRRect(rrect, scannedBorderPaint);
+
+          final textLinePaint = Paint()
+            ..color = AppColors.accentGold
+            ..style = PaintingStyle.fill;
+          final innerBar = RRect.fromRectAndRadius(
+            Rect.fromLTWH(currentX + 5, lineTop + 8, wWidth - 10, 4),
+            const Radius.circular(2),
+          );
+          canvas.drawRRect(innerBar, textLinePaint);
+
+          // Google Lens Corner Ticks [ ]
+          _drawPillCornerTicks(canvas, wordRect, AppColors.accentGold);
+        } else {
+          // Inactive Google Lens Pill Box Waiting for Beam
+          final inactivePillPaint = Paint()
+            ..color = Colors.white.withValues(alpha: 0.06)
+            ..style = PaintingStyle.fill;
+          canvas.drawRRect(rrect, inactivePillPaint);
+
+          final pendingBorderPaint = Paint()
+            ..color = Colors.white.withValues(alpha: 0.25)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.9;
+          canvas.drawRRect(rrect, pendingBorderPaint);
+
+          final pendingBar = RRect.fromRectAndRadius(
+            Rect.fromLTWH(currentX + 5, lineTop + 8, wWidth - 10, 4),
+            const Radius.circular(2),
+          );
+          canvas.drawRRect(
+            pendingBar,
+            Paint()..color = Colors.white.withValues(alpha: 0.12),
+          );
+        }
+
+        currentX += wWidth + 9;
+      }
+
+      wordCentersPerLine.add(lineCenters);
+    }
+
+    // ==========================================
+    // 4. AI NEURAL NETWORK CONSTELLATION MESH
+    // ==========================================
+    final meshPaint = Paint()
+      ..color = AppColors.accentGold.withValues(alpha: 0.28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+
+    final dotPaint = Paint()
+      ..color = AppColors.accentGold
+      ..style = PaintingStyle.fill;
+
+    for (int l = 0; l < wordCentersPerLine.length - 1; l++) {
+      final lineA = wordCentersPerLine[l];
+      final lineB = wordCentersPerLine[l + 1];
+
+      for (int a = 0; a < lineA.length; a++) {
+        for (int b = 0; b < lineB.length; b++) {
+          final dist = (lineA[a] - lineB[b]).distance;
+          if (dist < 75.0) {
+            // Draw neural connector line between word pills
+            canvas.drawLine(lineA[a], lineB[b], meshPaint);
+
+            // Junction dot at midpoint
+            final midPoint = Offset(
+              (lineA[a].dx + lineB[b].dx) / 2,
+              (lineA[a].dy + lineB[b].dy) / 2,
+            );
+            canvas.drawCircle(midPoint, 1.6, dotPaint);
+          }
+        }
+      }
+    }
+
+    // ==========================================
+    // 5. MAIN DUAL-LAYER LASER BEAM
+    // ==========================================
+    final laserLinePaint = Paint()
+      ..color = AppColors.accentGold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.6
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(
+      Offset(frameLeft + 12, laserY),
+      Offset(frameLeft + frameWidth - 12, laserY),
+      laserLinePaint,
+    );
+
+    final corePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(
+      Offset(frameLeft + 20, laserY),
+      Offset(frameLeft + frameWidth - 20, laserY),
+      corePaint,
+    );
+  }
+
+  void _drawPillCornerTicks(Canvas canvas, Rect rect, Color color) {
+    final tickPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    const t = 4.0;
+    // Top-Left tick
+    canvas.drawLine(
+      Offset(rect.left, rect.top + t),
+      Offset(rect.left, rect.top),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(rect.left, rect.top),
+      Offset(rect.left + t, rect.top),
+      tickPaint,
+    );
+
+    // Top-Right tick
+    canvas.drawLine(
+      Offset(rect.right - t, rect.top),
+      Offset(rect.right, rect.top),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(rect.right, rect.top),
+      Offset(rect.right, rect.top + t),
+      tickPaint,
+    );
+
+    // Bottom-Left tick
+    canvas.drawLine(
+      Offset(rect.left, rect.bottom - t),
+      Offset(rect.left, rect.bottom),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(rect.left, rect.bottom),
+      Offset(rect.left + t, rect.bottom),
+      tickPaint,
+    );
+
+    // Bottom-Right tick
+    canvas.drawLine(
+      Offset(rect.right - t, rect.bottom),
+      Offset(rect.right, rect.bottom),
+      tickPaint,
+    );
+    canvas.drawLine(
+      Offset(rect.right, rect.bottom),
+      Offset(rect.right, rect.bottom - t),
+      tickPaint,
+    );
+  }
+
+  List<double> _getWordWidthsForLine(int lineIndex) {
+    final patterns = [
+      [58.0, 92.0, 44.0, 102.0, 72.0, 55.0],
+      [82.0, 46.0, 118.0, 54.0, 88.0],
+      [48.0, 96.0, 64.0, 76.0, 108.0, 44.0],
+      [92.0, 54.0, 70.0, 122.0, 60.0],
+      [64.0, 112.0, 48.0, 86.0, 74.0, 46.0],
+      [98.0, 54.0, 80.0, 64.0, 102.0],
+    ];
+    return patterns[lineIndex % patterns.length];
+  }
+
+  @override
+  bool shouldRepaint(covariant WordLineScanOverlayPainter oldDelegate) {
+    return oldDelegate.scanProgress != scanProgress ||
         oldDelegate.isScanning != isScanning ||
         oldDelegate.topOffset != topOffset ||
         oldDelegate.frameWidth != frameWidth ||
