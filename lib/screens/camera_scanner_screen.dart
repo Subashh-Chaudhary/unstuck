@@ -992,10 +992,17 @@ class WordLineScanOverlayPainter extends CustomPainter {
     if (!isScanning) return;
 
     final frameLeft = (size.width - frameWidth) / 2;
+    final frameRect = Rect.fromLTWH(frameLeft, topOffset, frameWidth, frameHeight);
+    final frameRRect = RRect.fromRectAndRadius(frameRect, const Radius.circular(16.0));
+
+    // STRICT APERTURE FRAME CLIPPING: ABSOLUTELY NOTHING PAINTS OUTSIDE THE APERTURE FRAME BORDER
+    canvas.save();
+    canvas.clipRRect(frameRRect);
+
     const marginVertical = 14.0;
     final availableHeight = frameHeight - (marginVertical * 2);
-    final laserY =
-        topOffset + marginVertical + (scanProgress * availableHeight);
+    final laserY = (topOffset + marginVertical + (scanProgress * availableHeight))
+        .clamp(topOffset + 4.0, topOffset + frameHeight - 4.0);
 
     final centerX = frameLeft + frameWidth / 2;
     final centerY = topOffset + frameHeight / 2;
@@ -1230,6 +1237,8 @@ class WordLineScanOverlayPainter extends CustomPainter {
       Offset(frameLeft + frameWidth - 20, laserY),
       corePaint,
     );
+
+    canvas.restore();
   }
 
   void _drawSingleWordPill({
