@@ -86,8 +86,8 @@ class ScannedPassageSelection {
     required this.targetPhrase,
     required this.targetParagraphIndex,
     required this.selectedLineIndices,
-    this.contextBeforeCount = 1,
-    this.contextAfterCount = 1,
+    this.contextBeforeCount = 2,
+    this.contextAfterCount = 2,
   });
 
   /// Computes preceding context paragraphs up to [contextBeforeCount].
@@ -129,6 +129,20 @@ class ScannedPassageSelection {
     }
 
     return buffer.toString().trim();
+  }
+
+  /// Calculates smart context counts adhering to default 2 context per direction:
+  /// - up to 2 preceding paragraphs.
+  /// - up to 2 following paragraphs.
+  /// - If total paragraphs <= 1, return (0, 0).
+  static (int before, int after) computeSmartContextCounts(int targetIdx, int totalParagraphs) {
+    if (targetIdx < 0 || totalParagraphs <= 1) {
+      return (0, 0);
+    }
+    final numPreceding = targetIdx;
+    final numFollowing = (totalParagraphs - 1) - targetIdx;
+
+    return (numPreceding.clamp(0, 2), numFollowing.clamp(0, 2));
   }
 
   /// Creates a copy with updated parameters.

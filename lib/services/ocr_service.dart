@@ -153,19 +153,17 @@ class OcrService {
           final paragraphs = ParagraphExtractor.clusterLinesIntoParagraphs(framedLines);
           final fullText = paragraphs.map((p) => p.text).join('\n\n');
 
-          // Target is the middle paragraph within the framed crop selection
-          final targetIdx = paragraphs.length > 1 ? (paragraphs.length / 2).floor() : 0;
-          final targetParagraph = paragraphs[targetIdx];
+          final initialSelection = _selectMiddlePhrase(paragraphs);
 
           return ScannedPassageSelection(
             imagePath: imagePath,
             fullPageText: fullText,
             allParagraphs: paragraphs,
-            targetPhrase: targetParagraph.text,
-            targetParagraphIndex: targetIdx,
-            selectedLineIndices: targetParagraph.lines.map((l) => l.index).toSet(),
-            contextBeforeCount: 1,
-            contextAfterCount: 1,
+            targetPhrase: initialSelection.$3,
+            targetParagraphIndex: initialSelection.$1,
+            selectedLineIndices: initialSelection.$2,
+            contextBeforeCount: 2,
+            contextAfterCount: 2,
           );
         }
       }
@@ -200,31 +198,41 @@ For our actions may be impeded by them, but there can be no impeding our intenti
 ''';
 
     final paragraphs = ParagraphExtractor.parseRawText(fullMockText);
-    int targetIdx = 1;
 
-    if (cropNormalizedRect != null) {
-      final cropCenterY = (cropNormalizedRect.top + cropNormalizedRect.bottom) / 2.0;
-      if (cropCenterY < 0.40) {
-        targetIdx = 0;
-      } else if (cropCenterY > 0.60) {
-        targetIdx = 2;
-      } else {
-        targetIdx = 1;
-      }
-    }
-
-    final targetParagraph = paragraphs[targetIdx.clamp(0, paragraphs.length - 1)];
+    final initialSelection = _selectMiddlePhrase(paragraphs);
 
     return ScannedPassageSelection(
       imagePath: imagePath,
       fullPageText: fullMockText.trim(),
       allParagraphs: paragraphs,
-      targetPhrase: targetParagraph.text,
-      targetParagraphIndex: targetIdx,
-      selectedLineIndices: targetParagraph.lines.map((l) => l.index).toSet(),
-      contextBeforeCount: 1,
-      contextAfterCount: 1,
+      targetPhrase: initialSelection.$3,
+      targetParagraphIndex: initialSelection.$1,
+      selectedLineIndices: initialSelection.$2,
+      contextBeforeCount: 2,
+      contextAfterCount: 2,
     );
+  }
+
+  static (int, Set<int>, String) _selectMiddlePhrase(List<ParsedParagraph> paragraphs) {
+    if (paragraphs.isEmpty) return (-1, {}, '');
+    
+    final targetIdx = paragraphs.length > 1 ? (paragraphs.length / 2).floor() : 0;
+    final targetParagraph = paragraphs[targetIdx];
+
+    final RegExp phraseRegex = RegExp(r'[^.!?;]+[.!?;]*');
+    final matches = phraseRegex.allMatches(targetParagraph.text);
+    final phrases = <String>[];
+    for (final match in matches) {
+      final text = match.group(0)?.trim() ?? '';
+      if (text.isNotEmpty) phrases.add(text);
+    }
+
+    if (phrases.isEmpty) {
+      return (targetIdx, {0}, targetParagraph.text);
+    }
+
+    final middlePhraseIdx = (phrases.length / 2).floor();
+    return (targetIdx, {middlePhraseIdx}, phrases[middlePhraseIdx]);
   }
 
   void dispose() {

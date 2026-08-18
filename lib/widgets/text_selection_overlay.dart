@@ -3,9 +3,9 @@ import '../models/scanned_passage.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// Single continuous document page viewer that renders all scanned paragraphs at once.
-/// Allows tapping any paragraph or phrase to mark it as the stuck phrase, while auto-highlighting
-/// surrounding preceding and following context paragraphs directly in the unified text flow.
+/// Minimalist Apple Books / Kindle-style document reader viewer.
+/// Renders text broken down into semantic phrases/sentences.
+/// Vertical gold accent line appears ONLY when a phrase/paragraph is actively selected.
 class ScannedTextSelectionOverlay extends StatelessWidget {
   final ScannedPassageSelection selection;
   final Function(int paragraphIndex, Set<int> selectedLineIndices, String targetPhrase) onSelectionChanged;
@@ -16,96 +16,36 @@ class ScannedTextSelectionOverlay extends StatelessWidget {
     required this.onSelectionChanged,
   });
 
+  /// Extracts semantic phrases/sentences from a paragraph using punctuation rules.
+  List<String> _extractPhrases(String paragraphText) {
+    final RegExp phraseRegex = RegExp(r'[^.!?;]+[.!?;]*');
+    final matches = phraseRegex.allMatches(paragraphText);
+    final phrases = <String>[];
+    for (final match in matches) {
+      final text = match.group(0)?.trim() ?? '';
+      if (text.isNotEmpty) {
+        phrases.add(text);
+      }
+    }
+    return phrases.isNotEmpty ? phrases : [paragraphText.trim()];
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 720),
-          decoration: BoxDecoration(
-            color: const Color(0xFF141417),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppColors.cardBorder.withValues(alpha: 0.7),
-              width: 1,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black87,
-                blurRadius: 20,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
+          constraints: const BoxConstraints(maxWidth: 680),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Page Header Bar
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: AppColors.cardBorder.withValues(alpha: 0.4),
-                    ),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.menu_book_rounded,
-                            size: 16,
-                            color: AppColors.accentGold,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'SCANNED PAGE DOCUMENT',
-                              style: AppTypography.labelCaps.copyWith(
-                                fontSize: 10.5,
-                                color: AppColors.accentGold,
-                                letterSpacing: 1.4,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${selection.allParagraphs.length} PARAGRAPHS',
-                      style: AppTypography.labelCaps.copyWith(
-                        fontSize: 9.5,
-                        color: AppColors.onSurfaceVariant.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Continuous Scanned Document View
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (int i = 0; i < selection.allParagraphs.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 14),
-                      _buildParagraphItem(context, selection.allParagraphs[i]),
-                    ],
-                  ],
-                ),
-              ),
+              for (int i = 0; i < selection.allParagraphs.length; i++) ...[
+                if (i > 0) const SizedBox(height: 18),
+                _buildMinimalParagraph(context, selection.allParagraphs[i]),
+              ],
+              const SizedBox(height: 140), // Bottom padding for floating glass dock
             ],
           ),
         ),
@@ -113,93 +53,114 @@ class ScannedTextSelectionOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildParagraphItem(BuildContext context, ParsedParagraph paragraph) {
-    final isTarget = paragraph.index == selection.targetParagraphIndex;
-    final isContextBefore = selection.targetParagraphIndex > 0 &&
+  Widget _buildMinimalParagraph(BuildContext context, ParsedParagraph paragraph) {
+    final isTarget = selection.targetParagraphIndex != -1 && paragraph.index == selection.targetParagraphIndex;
+
+    final isContextBefore = selection.targetParagraphIndex != -1 &&
+        selection.contextBeforeCount > 0 &&
         paragraph.index >= (selection.targetParagraphIndex - selection.contextBeforeCount) &&
         paragraph.index < selection.targetParagraphIndex;
-    final isContextAfter = paragraph.index > selection.targetParagraphIndex &&
+
+    final isContextAfter = selection.targetParagraphIndex != -1 &&
+        selection.contextAfterCount > 0 &&
+        paragraph.index > selection.targetParagraphIndex &&
         paragraph.index <= (selection.targetParagraphIndex + selection.contextAfterCount);
+
     final isContext = isContextBefore || isContextAfter;
 
-    return InkWell(
-      onTap: () {
-        onSelectionChanged(
-          paragraph.index,
-          paragraph.lines.map((l) => l.index).toSet(),
-          paragraph.text,
-        );
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: isTarget
-              ? AppColors.accentGold.withValues(alpha: 0.18)
-              : isContext
-                  ? Colors.tealAccent.withValues(alpha: 0.08)
-                  : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isTarget
-                ? AppColors.accentGold
-                : isContext
-                    ? Colors.tealAccent.withValues(alpha: 0.5)
-                    : Colors.transparent,
-            width: isTarget ? 1.8 : (isContext ? 1.2 : 0),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Status Tag Header
-            if (isTarget || isContext)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isTarget
-                            ? AppColors.accentGold
-                            : Colors.tealAccent.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        isTarget
-                            ? '★ STUCK PHRASE'
-                            : isContextBefore
-                                ? '▲ PRECEDING CONTEXT'
-                                : '▼ FOLLOWING CONTEXT',
-                        style: AppTypography.labelCaps.copyWith(
-                          fontSize: 9.0,
-                          fontWeight: FontWeight.bold,
-                          color: isTarget ? Colors.black : Colors.tealAccent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    final phrases = _extractPhrases(paragraph.text);
 
-            // Paragraph Body Text rendered naturally
-            Text(
-              paragraph.text,
-              style: AppTypography.bodyMedium.copyWith(
-                color: isTarget
-                    ? Colors.white
-                    : isContext
-                        ? AppColors.primary.withValues(alpha: 0.95)
-                        : AppColors.onSurfaceVariant.withValues(alpha: 0.65),
-                height: 1.55,
-                fontWeight: isTarget ? FontWeight.w600 : FontWeight.normal,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Vertical Accent Line - VISIBLE ONLY WHEN PHRASE IS SELECTED (isTarget == true)
+          if (isTarget) ...[
+            Container(
+              width: 3.0,
+              decoration: BoxDecoration(
+                color: AppColors.accentGold,
+                borderRadius: BorderRadius.circular(1.5),
               ),
             ),
+            const SizedBox(width: 10.0),
           ],
-        ),
+
+          // Paragraph Phrase Content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  children: List.generate(phrases.length, (pIdx) {
+                    final phraseText = phrases[pIdx];
+
+                    final isPhraseSelected = isTarget &&
+                        (selection.targetPhrase == phraseText ||
+                            selection.targetPhrase.contains(phraseText) ||
+                            selection.selectedLineIndices.contains(pIdx));
+
+                    return InkWell(
+                      onTap: () {
+                        if (!isTarget) {
+                          onSelectionChanged(
+                            paragraph.index,
+                            {pIdx},
+                            phraseText,
+                          );
+                        } else {
+                          final currentSelectedIndices = Set<int>.from(selection.selectedLineIndices);
+                          if (currentSelectedIndices.contains(pIdx) && currentSelectedIndices.length > 1) {
+                            currentSelectedIndices.remove(pIdx);
+                          } else {
+                            currentSelectedIndices.add(pIdx);
+                          }
+
+                          final combinedText = List.generate(phrases.length, (i) => i)
+                              .where((i) => currentSelectedIndices.contains(i))
+                              .map((i) => phrases[i])
+                              .join(' ');
+
+                          onSelectionChanged(
+                            paragraph.index,
+                            currentSelectedIndices,
+                            combinedText.isNotEmpty ? combinedText : phraseText,
+                          );
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(4),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isPhraseSelected
+                              ? AppColors.accentGold.withValues(alpha: 0.22)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '$phraseText ',
+                          style: AppTypography.bodyMedium.copyWith(
+                            fontSize: 17.5,
+                            height: 1.6,
+                            color: isPhraseSelected
+                                ? Colors.white
+                                : isTarget
+                                    ? AppColors.primary
+                                    : isContext
+                                        ? Colors.white.withValues(alpha: 0.75) // Active attached context
+                                        : Colors.white.withValues(alpha: 0.22), // Excluded context (dimmed)
+                            fontWeight: isPhraseSelected ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

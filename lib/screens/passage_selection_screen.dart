@@ -6,7 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/text_selection_overlay.dart';
 
-/// Screen displayed after photo scan to select target phrase and fine-tune surrounding context.
+/// Minimalist Reader Screen to pick stuck phrase & process AI context.
 class PassageSelectionScreen extends StatefulWidget {
   final ScannedPassageSelection initialSelection;
   final Function(ReadingEntry entry)? onAnalysisCompleted;
@@ -47,21 +47,28 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
         targetParagraphIndex: paragraphIndex,
         selectedLineIndices: selectedLines,
         targetPhrase: targetPhrase,
+        contextBeforeCount: 2,
+        contextAfterCount: 2,
       );
     });
   }
 
-  void _adjustContextBefore(int delta) {
-    final newCount = (_selection.contextBeforeCount + delta).clamp(0, 5);
-    setState(() {
-      _selection = _selection.copyWith(contextBeforeCount: newCount);
-    });
-  }
+  void _cycleContextDepth() {
+    int current = _selection.contextBeforeCount;
+    int nextCount;
+    if (current >= 2) {
+      nextCount = 0;
+    } else if (current == 0) {
+      nextCount = 1;
+    } else {
+      nextCount = 2;
+    }
 
-  void _adjustContextAfter(int delta) {
-    final newCount = (_selection.contextAfterCount + delta).clamp(0, 5);
     setState(() {
-      _selection = _selection.copyWith(contextAfterCount: newCount);
+      _selection = _selection.copyWith(
+        contextBeforeCount: nextCount,
+        contextAfterCount: nextCount,
+      );
     });
   }
 
@@ -126,52 +133,180 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 900;
-
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFF0F0F12),
       appBar: AppBar(
-        backgroundColor: AppColors.surfaceContainer,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.primary),
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white70, size: 18),
           onPressed: _isAnalyzing ? null : () => Navigator.of(context).pop(),
         ),
         title: Text(
-          'SELECT PHRASE & CONTEXT',
+          'TAP PHRASE TO UNSTUCK',
           style: AppTypography.labelCaps.copyWith(
-            color: AppColors.accentGold,
-            letterSpacing: 1.5,
-            fontWeight: FontWeight.bold,
+            color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
+            letterSpacing: 1.6,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.auto_awesome, color: AppColors.accentGold),
-            onPressed: _isAnalyzing ? null : _startGeminiAnalysis,
-          ),
-        ],
+        centerTitle: true,
       ),
       body: Stack(
         children: [
-          SafeArea(
-            child: isDesktop
-                ? Row(
+          // Reader Document View
+          Positioned.fill(
+            child: ScannedTextSelectionOverlay(
+              selection: _selection,
+              onSelectionChanged: _updateTargetSelection,
+            ),
+          ),
+
+          // Floating Minimal Glass Dock
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 20,
+            child: _buildFloatingDock(),
+          ),
+
+          if (_isAnalyzing) _buildLoadingOverlay(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFloatingDock() {
+    final hasSelection = _selection.targetPhrase.isNotEmpty && _selection.targetParagraphIndex != -1;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1E24).withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: hasSelection
+              ? AppColors.accentGold.withValues(alpha: 0.45)
+              : AppColors.cardBorder.withValues(alpha: 0.25),
+          width: 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black54,
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          )
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Selected Phrase Preview
+          Row(
+            children: [
+              Icon(
+                hasSelection ? Icons.star_rounded : Icons.touch_app_outlined,
+                size: 15,
+                color: hasSelection ? AppColors.accentGold : AppColors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasSelection
+                      ? '"${_selection.targetPhrase}"'
+                      : 'Select the stuck phrase in text above',
+                  style: AppTypography.bodySans.copyWith(
+                    color: hasSelection ? Colors.white : AppColors.onSurfaceVariant,
+                    fontSize: 13,
+                    fontWeight: hasSelection ? FontWeight.w600 : FontWeight.normal,
+                    fontStyle: hasSelection ? FontStyle.italic : FontStyle.normal,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Action Controls Row
+          Row(
+            children: [
+              // Context Depth Chip
+              InkWell(
+                onTap: hasSelection ? _cycleContextDepth : null,
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(flex: 3, child: _buildSelectionView()),
-                      VerticalDivider(width: 1, color: AppColors.cardBorder),
-                      Expanded(flex: 2, child: _buildContextControlPanel()),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      Expanded(child: _buildSelectionView()),
-                      _buildContextControlPanel(),
+                      const Icon(Icons.layers_outlined, size: 14, color: AppColors.accentGold),
+                      const SizedBox(width: 6),
+                      Text(
+                        !hasSelection
+                            ? 'Context: ±2 Para'
+                            : _selection.contextBeforeCount == 0
+                                ? 'Context: Off'
+                                : 'Context: ±${_selection.contextBeforeCount} Para',
+                        style: AppTypography.labelSmall.copyWith(
+                          color: _selection.contextBeforeCount == 0 ? Colors.white54 : AppColors.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(width: 12),
+
+              // Unstuck AI Button
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: (hasSelection && !_isAnalyzing) ? _startGeminiAnalysis : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: hasSelection ? AppColors.accentGold : Colors.grey.shade800,
+                    foregroundColor: hasSelection ? Colors.black : Colors.white38,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    elevation: hasSelection ? 2 : 0,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.auto_awesome,
+                        size: 16,
+                        color: hasSelection ? Colors.black : Colors.white38,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        hasSelection ? 'UNSTUCK WITH AI' : 'SELECT STUCK PHRASE',
+                        style: AppTypography.labelCaps.copyWith(
+                          color: hasSelection ? Colors.black : Colors.white38,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.1,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          if (_isAnalyzing) _buildLoadingOverlay(),
         ],
       ),
     );
@@ -183,59 +318,35 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
         color: Colors.black.withValues(alpha: 0.82),
         child: Center(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-            margin: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            margin: const EdgeInsets.symmetric(horizontal: 28),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainer,
+              color: const Color(0xFF1E1E24),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: AppColors.accentGold.withValues(alpha: 0.7),
-                width: 1.5,
+                color: AppColors.accentGold.withValues(alpha: 0.6),
+                width: 1,
               ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black87,
-                  blurRadius: 30,
-                  spreadRadius: 4,
-                )
-              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentGold.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox(
-                    width: 34,
-                    height: 34,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: AppColors.accentGold,
-                    ),
+                const SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.8,
+                    color: AppColors.accentGold,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Text(
-                  'SYNTHESIZING WITH GEMINI AI...',
+                  'UNSTUCKING WITH GEMINI AI...',
                   style: AppTypography.labelCaps.copyWith(
                     color: AppColors.accentGold,
-                    letterSpacing: 1.5,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Analyzing target phrase & surrounding context to generate plain English breakdown.',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: AppColors.onSurfaceVariant,
+                    letterSpacing: 1.3,
                     fontSize: 11.5,
-                    height: 1.4,
+                    fontWeight: FontWeight.bold,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -244,210 +355,6 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildSelectionView() {
-    return Container(
-      color: Colors.black.withValues(alpha: 0.3),
-      child: Column(
-        children: [
-          // Guidance banner
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: AppColors.surfaceContainerHighest.withValues(alpha: 0.8),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, size: 16, color: AppColors.accentGold),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Tap your stuck phrase/paragraph in the document below. Surrounding context is auto-selected for Gemini AI.',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.primary,
-                      fontSize: 11,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ScannedTextSelectionOverlay(
-              selection: _selection,
-              onSelectionChanged: _updateTargetSelection,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContextControlPanel() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black45,
-            blurRadius: 16,
-            offset: Offset(0, -4),
-          )
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Book metadata inputs
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _bookTitleController,
-                  style: AppTypography.bodySans.copyWith(color: AppColors.primary),
-                  decoration: InputDecoration(
-                    labelText: 'Book Title',
-                    labelStyle: AppTypography.labelSmall.copyWith(color: AppColors.onSurfaceVariant),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _authorController,
-                  style: AppTypography.bodySans.copyWith(color: AppColors.primary),
-                  decoration: InputDecoration(
-                    labelText: 'Author',
-                    labelStyle: AppTypography.labelSmall.copyWith(color: AppColors.onSurfaceVariant),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Context adjustment controls
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildContextAdjuster(
-                label: 'Preceding Paragraphs',
-                count: _selection.contextBeforeCount,
-                onDecrement: () => _adjustContextBefore(-1),
-                onIncrement: () => _adjustContextBefore(1),
-              ),
-              _buildContextAdjuster(
-                label: 'Following Paragraphs',
-                count: _selection.contextAfterCount,
-                onDecrement: () => _adjustContextAfter(-1),
-                onIncrement: () => _adjustContextAfter(1),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          // Action Button
-          ElevatedButton(
-            onPressed: _isAnalyzing ? null : _startGeminiAnalysis,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentGold,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 4,
-            ),
-            child: _isAnalyzing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.black),
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.auto_awesome, size: 20, color: Colors.black),
-                      const SizedBox(width: 10),
-                      Text(
-                        'ANALYZE WITH GEMINI AI',
-                        style: AppTypography.labelCaps.copyWith(
-                          color: Colors.black,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContextAdjuster({
-    required String label,
-    required int count,
-    required VoidCallback onDecrement,
-    required VoidCallback onIncrement,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label.toUpperCase(),
-          style: AppTypography.labelCaps.copyWith(fontSize: 9.5, color: AppColors.onSurfaceVariant),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.cardBorder),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              InkWell(
-                onTap: onDecrement,
-                borderRadius: BorderRadius.circular(6),
-                child: const Padding(
-                  padding: EdgeInsets.all(4.0),
-                  child: Icon(Icons.remove, size: 16, color: AppColors.primary),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  '$count',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.accentGold,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              InkWell(
-                onTap: onIncrement,
-                borderRadius: BorderRadius.circular(6),
-                child: const Padding(
-                  padding: EdgeInsets.all(4.0),
-                  child: Icon(Icons.add, size: 16, color: AppColors.primary),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
