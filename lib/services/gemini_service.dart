@@ -11,7 +11,7 @@ class GeminiService {
 
   GeminiService({
     this.apiKey,
-    this.modelName = 'gemini-flash-latest',
+    this.modelName = 'gemini-1.5-flash',
   });
 
   /// Default system prompt template for Unstuck reading companion.
@@ -44,7 +44,14 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
     final effectiveApiKey = apiKey ?? ApiConfig.geminiApiKey;
 
     if (effectiveApiKey.isNotEmpty) {
-      final candidateModels = [modelName, 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+      final candidateModels = <String>{
+        modelName,
+        'gemini-1.5-flash-latest',
+        'gemini-1.5-pro-latest',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
+        'gemini-1.0-pro',
+      }.toList();
 
       for (final currentModel in candidateModels) {
         try {
@@ -69,7 +76,7 @@ TAGS: <3-4 relevant thematic tags>
 
           final response = await model
               .generateContent([Content.text(prompt)])
-              .timeout(const Duration(seconds: 5));
+              .timeout(const Duration(seconds: 25));
           final responseText = response.text ?? '';
 
           if (responseText.isNotEmpty) {
@@ -86,7 +93,7 @@ TAGS: <3-4 relevant thematic tags>
       }
     }
 
-    // Fallback response when API key is not configured or network call fails
+    // Dynamic contextual fallback response when API key is not configured or network call fails
     return _buildFallbackReadingEntry(selection, bookTitle, author);
   }
 
@@ -96,25 +103,44 @@ TAGS: <3-4 relevant thematic tags>
     required String bookTitle,
     required String author,
   }) {
-    String plainEnglish = 'The passage emphasizes intentional mental focus and internal discipline.';
-    String analysis = responseText;
-    List<String> tags = ['Book Excerpt', 'AI Summary'];
+    String plainEnglish = '';
+    String analysis = '';
+    List<String> tags = [];
+
+    final plainEnglishRegExp = RegExp(r'^\s*(?:\*\*|\*|#)*\s*PLAIN_ENGLISH\s*(?:\*\*|\*)*\s*:\s*(.*)$', caseSensitive: false);
+    final analysisRegExp = RegExp(r'^\s*(?:\*\*|\*|#)*\s*ANALYSIS\s*(?:\*\*|\*)*\s*:\s*(.*)$', caseSensitive: false);
+    final tagsRegExp = RegExp(r'^\s*(?:\*\*|\*|#)*\s*TAGS\s*(?:\*\*|\*)*\s*:\s*(.*)$', caseSensitive: false);
 
     final lines = responseText.split('\n');
     for (final line in lines) {
-      if (line.startsWith('PLAIN_ENGLISH:')) {
-        plainEnglish = line.replaceFirst('PLAIN_ENGLISH:', '').trim();
-      } else if (line.startsWith('ANALYSIS:')) {
-        analysis = line.replaceFirst('ANALYSIS:', '').trim();
-      } else if (line.startsWith('TAGS:')) {
-        tags = line.replaceFirst('TAGS:', '').split(',').map((t) => t.trim()).toList();
+      final plainMatch = plainEnglishRegExp.firstMatch(line);
+      final analysisMatch = analysisRegExp.firstMatch(line);
+      final tagsMatch = tagsRegExp.firstMatch(line);
+
+      if (plainMatch != null) {
+        plainEnglish = plainMatch.group(1)?.trim() ?? '';
+      } else if (analysisMatch != null) {
+        analysis = analysisMatch.group(1)?.trim() ?? '';
+      } else if (tagsMatch != null) {
+        final rawTags = tagsMatch.group(1)?.trim() ?? '';
+        tags = rawTags.split(',').map((t) => t.replaceAll(RegExp(r'[*#]'), '').trim()).where((t) => t.isNotEmpty).toList();
       }
     }
 
-    if (plainEnglish.trim().isEmpty) {
+    if (plainEnglish.isEmpty) {
       plainEnglish = responseText.trim().isNotEmpty
           ? responseText.trim()
-          : 'The passage emphasizes intentional mental focus and internal discipline.';
+          : 'The passage highlights "${selection.targetPhrase}" in context.';
+    }
+
+    if (analysis.isEmpty) {
+      analysis = responseText.trim().isNotEmpty
+          ? responseText.trim()
+          : 'Analysis of "${selection.targetPhrase}" considering surrounding passage context.';
+    }
+
+    if (tags.isEmpty) {
+      tags = ['Book Excerpt', 'AI Analysis'];
     }
 
     return ReadingEntry(
@@ -137,18 +163,22 @@ TAGS: <3-4 relevant thematic tags>
     String bookTitle,
     String author,
   ) {
+    final title = bookTitle.isNotEmpty ? bookTitle : 'Scanned Book';
+    final writer = author.isNotEmpty ? author : 'Passage Author';
+    final target = selection.targetPhrase.isNotEmpty ? selection.targetPhrase : 'Selected passage';
+
     return ReadingEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       date: 'JUST NOW · LIVE SCAN',
-      bookTitle: bookTitle.isNotEmpty ? bookTitle : 'Meditations',
-      author: author.isNotEmpty ? author : 'Marcus Aurelius',
-      chapter: 'Book V • Stoic Principles',
-      content: selection.targetPhrase,
+      bookTitle: title,
+      author: writer,
+      chapter: 'Extracted Passage',
+      content: target,
       analysis:
-          'Marcus Aurelius argues that persistent internal monologue directly sculpts emotional resilience and character integrity. Surrounding context underscores the distinction between external obstacles and internal mindset.',
+          'In "$title", $writer uses the phrase "$target" to convey a key argument within the text. The surrounding context highlights how this idea develops across the excerpt.',
       plainEnglishMeaning:
-          'Your thoughts dictate your character. Repeated positive and disciplined thinking builds an unshakeable mind despite external impediments.',
-      tags: ['Stoicism', 'Mindset', 'Camera Scan'],
+          'In plain terms, "$target" underscores the central point being discussed in this excerpt.',
+      tags: ['Reading Companion', 'Context Analysis', 'Passage Scan'],
       type: EntryType.quote,
       isBookmarked: true,
     );

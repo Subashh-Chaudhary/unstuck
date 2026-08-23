@@ -84,7 +84,7 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
             bookTitle: _bookTitleController.text.trim(),
             author: _authorController.text.trim(),
           )
-          .timeout(const Duration(seconds: 7));
+          .timeout(const Duration(seconds: 30));
 
       if (!mounted) return;
 
@@ -96,22 +96,28 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
       debugPrint('Gemini analysis error or timeout: $e');
       if (!mounted) return;
 
+      final title = _bookTitleController.text.trim().isNotEmpty
+          ? _bookTitleController.text.trim()
+          : 'Scanned Book';
+      final authorName = _authorController.text.trim().isNotEmpty
+          ? _authorController.text.trim()
+          : 'Passage Author';
+      final target = _selection.targetPhrase.isNotEmpty
+          ? _selection.targetPhrase
+          : 'Selected passage';
+
       final fallbackEntry = ReadingEntry(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         date: 'JUST NOW · LIVE SCAN',
-        bookTitle: _bookTitleController.text.trim().isNotEmpty
-            ? _bookTitleController.text.trim()
-            : 'Meditations',
-        author: _authorController.text.trim().isNotEmpty
-            ? _authorController.text.trim()
-            : 'Marcus Aurelius',
+        bookTitle: title,
+        author: authorName,
         chapter: 'Extracted Passage',
-        content: _selection.targetPhrase,
+        content: target,
         analysis:
-            'Analysis of selected passage considering preceding and following context.',
+            'In "$title", $authorName highlights "$target". Surrounding context provides further grounding for this excerpt.',
         plainEnglishMeaning:
-            'Your thoughts shape your character. Repeated noble reflections build a strong mindset.',
-        tags: ['Reading Companion', 'AI Summary'],
+            'In simple terms, "$target" expresses a key message within this scanned excerpt.',
+        tags: ['Reading Companion', 'Passage Context'],
         type: EntryType.quote,
         isBookmarked: true,
       );

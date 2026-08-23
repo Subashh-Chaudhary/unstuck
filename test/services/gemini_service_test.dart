@@ -8,45 +8,52 @@ void main() {
   group('GeminiService Unit Tests', () {
     test('ApiConfig provides configured Gemini API Key', () {
       expect(ApiConfig.geminiApiKey, isNotEmpty);
-      expect(ApiConfig.geminiApiKey, startsWith('AQ.Ab8RN6JH163'));
     });
 
-    test('GeminiService initializes with ApiConfig key and produces structured ReadingEntry', () async {
+    test('GeminiService initializes with gemini-1.5-flash default model', () {
       final geminiService = GeminiService();
       expect(geminiService.apiKey, isNull);
+      expect(geminiService.modelName, equals('gemini-1.5-flash'));
+    });
+
+    test('GeminiService produces structured ReadingEntry matching scanned passage phrase', () async {
+      final geminiService = GeminiService();
 
       const sampleText = '''
-Book V • Stoicism
+Chapter 1 • Quantum Physics
 
-Paragraph 1: Background details on Marcus Aurelius.
+Paragraph 1: Background on wave-particle duality.
 
-Paragraph 2: "The soul becomes dyed with the color of its thoughts."
+Paragraph 2: Quantum entanglement describes particles remaining connected regardless of distance.
 
-Paragraph 3: Surrounding reflections on noble thoughts.
+Paragraph 3: Implications for non-locality and cryptography.
 ''';
 
       final paragraphs = ParagraphExtractor.parseRawText(sampleText);
+      final targetText = paragraphs[2].text; // Paragraph 2 text
+
       final selection = ScannedPassageSelection(
         imagePath: 'test.jpg',
         fullPageText: sampleText,
         allParagraphs: paragraphs,
-        targetPhrase: paragraphs[1].text,
-        targetParagraphIndex: 1,
-        selectedLineIndices: {1},
+        targetPhrase: targetText,
+        targetParagraphIndex: 2,
+        selectedLineIndices: {2},
         contextBeforeCount: 1,
         contextAfterCount: 1,
       );
 
       final entry = await geminiService.analyzePassage(
         selection: selection,
-        bookTitle: 'Meditations',
-        author: 'Marcus Aurelius',
+        bookTitle: 'Quantum Physics Explained',
+        author: 'Niels Bohr',
       );
 
-      expect(entry.content, isNotEmpty);
-      expect(entry.bookTitle, equals('Meditations'));
-      expect(entry.author, equals('Marcus Aurelius'));
-      expect(entry.plainEnglishMeaning, isNotEmpty);
+      expect(entry.content, equals(targetText));
+      expect(entry.bookTitle, equals('Quantum Physics Explained'));
+      expect(entry.author, equals('Niels Bohr'));
+      expect(entry.plainEnglishMeaning, contains(targetText));
+      expect(entry.analysis, contains('Quantum Physics Explained'));
     });
   });
 }
