@@ -132,46 +132,32 @@ class OcrService {
               return screenY >= cropYMin && screenY <= cropYMax && screenX >= cropXMin && screenX <= cropXMax;
             }).toList();
 
-            // STRICT APERTURE POLICY: Never return all lines (whole page) when framed scan is requested.
-            // If framed lines are empty, select only the line closest to aperture center.
-            if (framedLines.isEmpty) {
-              final centerPoint = cropNormalizedRect.center;
-              allLines.sort((a, b) {
-                final acx = (a.boundingBox.left + a.boundingBox.right) / (2.0 * imgWidth);
-                final acy = (a.boundingBox.top + a.boundingBox.bottom) / (2.0 * imgHeight);
-                final bcx = (b.boundingBox.left + b.boundingBox.right) / (2.0 * imgWidth);
-                final bcy = (b.boundingBox.top + b.boundingBox.bottom) / (2.0 * imgHeight);
-
-                final distA = (acx - centerPoint.dx) * (acx - centerPoint.dx) + (acy - centerPoint.dy) * (acy - centerPoint.dy);
-                final distB = (bcx - centerPoint.dx) * (bcx - centerPoint.dx) + (bcy - centerPoint.dy) * (bcy - centerPoint.dy);
-                return distA.compareTo(distB);
-              });
-              framedLines = [allLines.first];
-            }
           }
 
-          final paragraphs = ParagraphExtractor.clusterLinesIntoParagraphs(framedLines);
-          final fullText = paragraphs.map((p) => p.text).join('\n\n');
+          if (framedLines.isNotEmpty) {
+            final paragraphs = ParagraphExtractor.clusterLinesIntoParagraphs(framedLines);
+            final fullText = paragraphs.map((p) => p.text).join('\n\n');
 
-          final initialSelection = _selectMiddlePhrase(paragraphs);
+            final initialSelection = _selectMiddlePhrase(paragraphs);
 
-          return ScannedPassageSelection(
-            imagePath: imagePath,
-            fullPageText: fullText,
-            allParagraphs: paragraphs,
-            targetPhrase: initialSelection.$3,
-            targetParagraphIndex: initialSelection.$1,
-            selectedLineIndices: initialSelection.$2,
-            contextBeforeCount: 2,
-            contextAfterCount: 2,
-          );
+            return ScannedPassageSelection(
+              imagePath: imagePath,
+              fullPageText: fullText,
+              allParagraphs: paragraphs,
+              targetPhrase: initialSelection.$3,
+              targetParagraphIndex: initialSelection.$1,
+              selectedLineIndices: initialSelection.$2,
+              contextBeforeCount: 2,
+              contextAfterCount: 2,
+            );
+          }
         }
       }
     } catch (e) {
-      debugPrint('OCR Recognition Error: $e. Using structured fallback simulator.');
+      debugPrint('OCR Recognition Error: $e');
     }
 
-    return _buildMockScannedPassage(imagePath, cropNormalizedRect: cropNormalizedRect);
+    return _buildEmptyScannedPassage(imagePath);
   }
 
   /// Efficiently decodes image dimensions from a file path.
@@ -187,29 +173,17 @@ class OcrService {
     }
   }
 
-  /// Provides realistic mock scan data strictly scoped to the aperture crop band.
-  ScannedPassageSelection _buildMockScannedPassage(String imagePath, {Rect? cropNormalizedRect}) {
-    const fullMockText = '''
-In the morning when thou risest unwillingly, let this thought be present—I am rising to the work of a human being. Why then am I dissatisfied if I am going to do the things for which I was made?
-
-"The soul becomes dyed with the color of its thoughts. Habituate your mind to noble reflections."
-
-For our actions may be impeded by them, but there can be no impeding our intentions or dispositions. The impediment to action advances action. What stands in the way becomes the way.
-''';
-
-    final paragraphs = ParagraphExtractor.parseRawText(fullMockText);
-
-    final initialSelection = _selectMiddlePhrase(paragraphs);
-
+  /// Returns an empty scanned passage selection when no text is detected.
+  ScannedPassageSelection _buildEmptyScannedPassage(String imagePath) {
     return ScannedPassageSelection(
       imagePath: imagePath,
-      fullPageText: fullMockText.trim(),
-      allParagraphs: paragraphs,
-      targetPhrase: initialSelection.$3,
-      targetParagraphIndex: initialSelection.$1,
-      selectedLineIndices: initialSelection.$2,
-      contextBeforeCount: 2,
-      contextAfterCount: 2,
+      fullPageText: '',
+      allParagraphs: const [],
+      targetPhrase: '',
+      targetParagraphIndex: -1,
+      selectedLineIndices: const {},
+      contextBeforeCount: 0,
+      contextAfterCount: 0,
     );
   }
 

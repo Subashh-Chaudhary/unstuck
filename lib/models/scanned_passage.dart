@@ -90,6 +90,12 @@ class ScannedPassageSelection {
     this.contextAfterCount = 2,
   });
 
+  /// Returns true if no text or paragraphs were scanned.
+  bool get isEmpty => allParagraphs.isEmpty || fullPageText.trim().isEmpty;
+
+  /// Returns true if text was successfully scanned.
+  bool get isNotEmpty => !isEmpty;
+
   /// Extracts all phrases/sentences across the document.
   List<String> get allPhrases {
     final phrases = <String>[];

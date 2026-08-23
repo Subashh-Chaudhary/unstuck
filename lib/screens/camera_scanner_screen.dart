@@ -271,6 +271,45 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       _isScanning = false;
     });
 
+    if (passageSelection.isEmpty) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(
+                Icons.center_focus_weak_rounded,
+                color: AppColors.accentGold,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  "Didn't scan any text. Point the camera frame directly at the page and try again.",
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xF21E1E22),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: AppColors.accentGold.withValues(alpha: 0.5),
+              width: 1,
+            ),
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      return;
+    }
+
     final newEntry = await Navigator.of(context).push<ReadingEntry>(
       MaterialPageRoute(
         builder: (context) =>
@@ -291,7 +330,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     } else if (progress < 0.85) {
       return '🧠 NEURAL MESH • CLUSTERING PARAGRAPHS...';
     } else {
-      return '✨ PASSAGE LOCKED & EXTRACTED!';
+      return '✨ PROCESSING SCANNED PASSAGE...';
     }
   }
 
