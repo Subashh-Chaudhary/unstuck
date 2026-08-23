@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'theme/app_theme.dart';
 import 'models/reading_entry.dart';
+import 'screens/splash_screen.dart';
 import 'screens/camera_scanner_screen.dart';
 import 'screens/explanation_sheet.dart';
 import 'screens/saved_history_screen.dart';
@@ -20,10 +21,11 @@ class UnstuckApp extends StatelessWidget {
       title: 'Unstuck - AI Reading Companion',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const MainHomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }
+
 
 class MainHomeScreen extends StatefulWidget {
   const MainHomeScreen({super.key});
