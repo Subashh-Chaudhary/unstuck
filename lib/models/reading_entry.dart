@@ -31,6 +31,52 @@ class ReadingEntry {
     this.isBookmarked = true,
   });
 
+  /// Factory constructor to deserialize from Supabase JSON
+  factory ReadingEntry.fromJson(Map<String, dynamic> json, {List<String> tags = const []}) {
+    final entryTypeStr = json['entry_type'] as String? ?? 'quote';
+    final entryType = EntryType.values.firstWhere(
+      (e) => e.name == entryTypeStr,
+      orElse: () => EntryType.quote,
+    );
+
+    return ReadingEntry(
+      id: json['id'] as String,
+      date: json['created_at'] != null ? json['created_at'].toString() : '',
+      bookTitle: json['book_title'] as String? ?? 'Untitled Book',
+      author: json['author'] as String? ?? 'Unknown Author',
+      chapter: json['chapter'] as String?,
+      content: json['target_content'] as String? ?? '',
+      phonetic: json['phonetic'] as String?,
+      word: json['word'] as String?,
+      analysis: json['analysis'] as String? ?? '',
+      plainEnglishMeaning: json['plain_english_meaning'] as String?,
+      tags: tags,
+      type: entryType,
+      isBookmarked: json['is_bookmarked'] as bool? ?? false,
+    );
+  }
+
+  /// Map representation for Supabase insertion/updates
+  Map<String, dynamic> toJson({required String userId, String? bookId, String? userBookId}) {
+    return {
+      'id': id,
+      'user_id': userId,
+      'book_id': bookId,
+      'user_book_id': userBookId,
+      'book_title': bookTitle,
+      'author': author,
+      'chapter': chapter,
+      'entry_type': type.name,
+      'target_content': content,
+      'word': word,
+      'phonetic': phonetic,
+      'analysis': analysis,
+      'plain_english_meaning': plainEnglishMeaning,
+      'is_bookmarked': isBookmarked,
+    };
+  }
+
+
   static List<ReadingEntry> initialEntries() {
     return [
       ReadingEntry(
