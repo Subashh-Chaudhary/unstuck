@@ -3,6 +3,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
 import '../models/reading_entry.dart';
+import '../widgets/auth_profile_button.dart';
+
 
 class ExplanationSheet extends StatelessWidget {
   final ReadingEntry entry;
@@ -122,10 +124,13 @@ class ExplanationSheet extends StatelessWidget {
                       onPressed: onClose,
                       icon: const Icon(Icons.close, size: 20),
                       color: AppColors.onSurfaceVariant,
-                    ),
+                    )
+                  else
+                    const AuthProfileButton(),
                 ],
               ),
             ),
+
 
             const Divider(),
 

@@ -12,8 +12,20 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
+    // In unauthenticated environment, transitions to LoginScreen
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Explore as Guest'), findsOneWidget);
+
+    // Tap Explore as Guest to enter MainHomeScreen
+    await tester.ensureVisible(find.text('Explore as Guest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Explore as Guest'));
+    await tester.pumpAndSettle();
+
+
     // Now renders main home screen with AI Explanation
     expect(find.text('AI EXPLANATION'), findsOneWidget);
     expect(find.text('PLAIN ENGLISH MEANING'), findsOneWidget);
+
   });
 }

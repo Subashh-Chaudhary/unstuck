@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import '../services/auth_service.dart';
+import 'login_screen.dart';
 import '../main.dart';
+
 
 /// A sleek, minimalist splash screen for Unstuck.
 class SplashScreen extends StatefulWidget {
@@ -108,7 +111,12 @@ class _SplashScreenState extends State<SplashScreen>
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
 
-    final targetScreen = widget.nextScreen ?? const MainHomeScreen();
+    final targetScreen = widget.nextScreen ??
+        (AuthService().isAuthenticated
+            ? const MainHomeScreen()
+            : const LoginScreen());
+
+
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(

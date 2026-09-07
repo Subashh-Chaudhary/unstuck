@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/auth_service.dart';
+import '../screens/login_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
@@ -15,35 +16,6 @@ class AuthProfileButton extends StatefulWidget {
 
 class _AuthProfileButtonState extends State<AuthProfileButton> {
   final AuthService _authService = AuthService();
-  bool _isLoading = false;
-
-  Future<void> _handleGoogleSignIn() async {
-    setState(() => _isLoading = true);
-    try {
-      await _authService.signInWithGoogle();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF1B5E20),
-            content: Text('Successfully signed in with Google!'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.error,
-            content: Text('Sign-in failed: $e'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
 
   void _showProfileSheet(User user) {
     final metadata = user.userMetadata ?? {};
@@ -129,8 +101,9 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                   Navigator.pop(ctx);
                   await _authService.signOut();
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Signed out successfully.')),
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      (route) => false,
                     );
                   }
                 },
@@ -148,14 +121,6 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
       stream: _authService.authStateChanges,
       builder: (context, snapshot) {
         final user = _authService.currentUser;
-
-        if (_isLoading) {
-          return const SizedBox(
-            width: 32,
-            height: 32,
-            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentGold),
-          );
-        }
 
         if (user != null) {
           final metadata = user.userMetadata ?? {};
@@ -186,7 +151,11 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
         }
 
         return InkWell(
-          onTap: _handleGoogleSignIn,
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LoginScreen()),
+            );
+          },
           borderRadius: AppSpacing.borderRadiusFull,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
