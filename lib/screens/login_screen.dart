@@ -106,51 +106,54 @@ class _LoginScreenState extends State<LoginScreen> {
                     'UNSTUCK',
                     style: AppTypography.displayLarge.copyWith(
                       color: AppColors.primary,
-                      fontSize: 34,
-                      letterSpacing: 5.0,
+                      fontSize: 32,
+                      letterSpacing: 4.5,
                       fontWeight: FontWeight.w700,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
 
-                  // Refined Literary Subtitle
+                  // Refined Editorial Headline & Subtitle
                   Text(
                     'Read difficult books with clarity.',
-                    style: AppTypography.excerptItalic.copyWith(
-                      color: AppColors.onSurfaceVariant.withValues(alpha: 0.9),
-                      fontSize: 16,
+                    style: AppTypography.headlineSmall.copyWith(
+                      color: AppColors.primary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 36),
-
-                  // Subtle Editorial Divider
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 1,
-                        color: AppColors.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Icon(
-                          Icons.auto_stories_outlined,
-                          size: 16,
-                          color: AppColors.accentGold.withValues(alpha: 0.65),
-                        ),
-                      ),
-                      Container(
-                        width: 44,
-                        height: 1,
-                        color: AppColors.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ],
+                  const SizedBox(height: 6),
+                  Text(
+                    'Untangle complex passages and archaic prose into clear, plain language.',
+                    style: AppTypography.bodySans.copyWith(
+                      color: AppColors.onSurfaceVariant.withValues(alpha: 0.85),
+                      fontSize: 13.5,
+                      height: 1.45,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
+
+                  // Clean, Digestible Feature Highlights
+                  _buildFeatureRow(
+                    Icons.document_scanner_outlined,
+                    'Scan dense passages directly from physical books or screens',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildFeatureRow(
+                    Icons.auto_awesome_outlined,
+                    'Deconstruct archaic sentences into plain, intuitive English',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildFeatureRow(
+                    Icons.bookmark_outline_rounded,
+                    'Save your reading journey, reflections, and insights securely',
+                  ),
+
+                  const SizedBox(height: 28),
 
                   // Error Message Banner (if any)
                   if (_errorMessage != null) ...[
@@ -288,6 +291,43 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildFeatureRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerHigh,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: AppColors.accentGold.withValues(alpha: 0.28),
+              width: 1,
+            ),
+          ),
+          child: Center(
+            child: Icon(
+              icon,
+              size: 14,
+              color: AppColors.accentGold,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTypography.bodySans.copyWith(
+              fontSize: 12.5,
+              color: AppColors.onSurfaceVariant.withValues(alpha: 0.9),
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
