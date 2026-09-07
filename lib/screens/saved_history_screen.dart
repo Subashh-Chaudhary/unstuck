@@ -127,36 +127,23 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Unstuck',
-                            style: AppTypography.displayLarge.copyWith(
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceContainerHighest,
-                                  borderRadius: AppSpacing.borderRadiusFull,
-                                ),
-                                child: Text(
-                                  'BOUTIQUE THEME',
-                                  style: AppTypography.labelCaps.copyWith(
-                                    color: AppColors.accentGold,
-                                  ),
+                          Expanded(
+                            child: FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Unstuck',
+                                style: AppTypography.displayLarge.copyWith(
+                                  color: AppColors.primary,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              const AuthProfileButton(),
-                            ],
+                            ),
                           ),
+                          const SizedBox(width: 12),
+                          const AuthProfileButton(),
                         ],
                       ),
+
 
                       const SizedBox(height: 8),
                       Text(
