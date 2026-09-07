@@ -1,3 +1,4 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unstuck/config/api_config.dart';
 import 'package:unstuck/models/scanned_passage.dart';
@@ -5,7 +6,23 @@ import 'package:unstuck/services/gemini_service.dart';
 import 'package:unstuck/services/paragraph_extractor.dart';
 
 void main() {
+  setUpAll(() {
+    dotenv.testLoad(
+      fileInput: '''
+GEMINI_API_KEY=test_gemini_key
+SUPABASE_URL=https://test.supabase.co
+SUPABASE_ANON_KEY=test_anon_key
+GOOGLE_WEB_CLIENT_ID=test_client_id
+''',
+    );
+  });
+
+
+
+
+
   group('GeminiService Unit Tests', () {
+
     test('ApiConfig provides configured Gemini API Key', () {
       expect(ApiConfig.geminiApiKey, isNotEmpty);
     });

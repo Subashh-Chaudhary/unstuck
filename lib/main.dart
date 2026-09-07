@@ -1,16 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config/api_config.dart';
 import 'theme/app_theme.dart';
 import 'models/reading_entry.dart';
 import 'screens/splash_screen.dart';
 import 'screens/camera_scanner_screen.dart';
 import 'screens/explanation_sheet.dart';
 import 'screens/saved_history_screen.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'widgets/responsive_navigation.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('Notice: .env file not found or failed to load: $e');
+  }
+
+  if (ApiConfig.supabaseUrl.isNotEmpty && ApiConfig.supabaseAnonKey.isNotEmpty) {
+    await Supabase.initialize(
+      url: ApiConfig.supabaseUrl,
+      anonKey: ApiConfig.supabaseAnonKey,
+    );
+  }
+
   runApp(const UnstuckApp());
 }
+
+
 
 class UnstuckApp extends StatelessWidget {
   const UnstuckApp({super.key});

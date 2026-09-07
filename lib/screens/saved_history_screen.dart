@@ -3,7 +3,9 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
 import '../models/reading_entry.dart';
+import '../widgets/auth_profile_button.dart';
 import 'explanation_sheet.dart';
+
 
 class SavedHistoryScreen extends StatefulWidget {
   final List<ReadingEntry> entries;
@@ -131,24 +133,31 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                               color: AppColors.primary,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceContainerHighest,
-                              borderRadius: AppSpacing.borderRadiusFull,
-                            ),
-                            child: Text(
-                              'BOUTIQUE THEME',
-                              style: AppTypography.labelCaps.copyWith(
-                                color: AppColors.accentGold,
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainerHighest,
+                                  borderRadius: AppSpacing.borderRadiusFull,
+                                ),
+                                child: Text(
+                                  'BOUTIQUE THEME',
+                                  style: AppTypography.labelCaps.copyWith(
+                                    color: AppColors.accentGold,
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              const AuthProfileButton(),
+                            ],
                           ),
                         ],
                       ),
+
                       const SizedBox(height: 8),
                       Text(
                         'Saved Scans & History',
