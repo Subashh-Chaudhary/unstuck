@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
-import '../theme/app_spacing.dart';
 import '../main.dart';
 
-/// Full-screen authentication page featuring Google Sign-In and Guest mode.
+/// Official Google multi-color "G" vector SVG according to Google Identity Branding guidelines.
+const String _googleSvg = '''
+<svg viewBox="0 0 24 24" width="24" height="24">
+  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+</svg>
+''';
+
+/// Bespoke literary authentication screen featuring authentic branding and Google login.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -56,103 +66,104 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 380),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Glowing Icon Aperture
+                  // Elegant Logo in Subtle Circular Halo
                   Container(
-                    width: 80,
-                    height: 80,
+                    width: 92,
+                    height: 92,
                     decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerLow,
                       shape: BoxShape.circle,
-                      color: AppColors.surfaceContainerHigh,
                       border: Border.all(
-                        color: AppColors.accentGold.withValues(alpha: 0.5),
-                        width: 1.5,
+                        color: AppColors.accentGold.withValues(alpha: 0.22),
+                        width: 1.2,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.accentGold.withValues(alpha: 0.25),
+                          color: AppColors.accentGold.withValues(alpha: 0.08),
                           blurRadius: 28,
-                          spreadRadius: 4,
+                          spreadRadius: 2,
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.auto_awesome,
-                      color: AppColors.accentGold,
-                      size: 40,
+                    padding: const EdgeInsets.all(18),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      fit: BoxFit.contain,
                     ),
                   ),
                   const SizedBox(height: 24),
 
-                  // Brand Title
+                  // Stately Editorial Brand Title
                   Text(
-                    'Unstuck',
+                    'UNSTUCK',
                     style: AppTypography.displayLarge.copyWith(
                       color: AppColors.primary,
-                      fontSize: 38,
-                      letterSpacing: 0.5,
+                      fontSize: 34,
+                      letterSpacing: 5.0,
+                      fontWeight: FontWeight.w700,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 10),
+
+                  // Refined Literary Subtitle
                   Text(
-                    'AI READING COMPANION',
-                    style: AppTypography.labelCaps.copyWith(
-                      color: AppColors.accentGold,
-                      letterSpacing: 2.0,
+                    'Read difficult books with clarity.',
+                    style: AppTypography.excerptItalic.copyWith(
+                      color: AppColors.onSurfaceVariant.withValues(alpha: 0.9),
+                      fontSize: 16,
+                      letterSpacing: 0.2,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 16),
-
-                  // Description Card
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLow,
-                      borderRadius: AppSpacing.borderRadiusXl,
-                      border: Border.all(color: AppColors.cardBorder),
-                    ),
-                    child: Text(
-                      'Navigate dense philosophical and literary works with spatial OCR and deep Google Gemini insights.',
-                      style: AppTypography.bodyMedium.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                        fontSize: 14.5,
-                        height: 1.5,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Features Checklist
-                  _buildFeatureRow(Icons.crop_free, 'Spatial paragraph & passage capture'),
-                  const SizedBox(height: 12),
-                  _buildFeatureRow(Icons.psychology_outlined, 'Three-part literary & philosophical analysis'),
-                  const SizedBox(height: 12),
-                  _buildFeatureRow(Icons.cloud_sync_outlined, 'Cloud synchronized library & bookmarks'),
-
                   const SizedBox(height: 36),
+
+                  // Subtle Editorial Divider
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 1,
+                        color: AppColors.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Icon(
+                          Icons.auto_stories_outlined,
+                          size: 16,
+                          color: AppColors.accentGold.withValues(alpha: 0.65),
+                        ),
+                      ),
+                      Container(
+                        width: 44,
+                        height: 1,
+                        color: AppColors.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 40),
 
                   // Error Message Banner (if any)
                   if (_errorMessage != null) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.error.withValues(alpha: 0.15),
+                        color: AppColors.error.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+                        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, size: 20, color: AppColors.error),
+                          const Icon(Icons.error_outline, size: 18, color: AppColors.error),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -166,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 20),
                   ],
 
-                  // Google Sign-In Button
+                  // Official Google Sign-In Pill Button
                   SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -175,72 +186,101 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFF1F1F1F),
-                        elevation: 2,
+                        elevation: 1.5,
+                        shadowColor: Colors.black38,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(26),
                         ),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
                       child: _isLoading
                           ? const SizedBox(
-                              width: 24,
-                              height: 24,
+                              width: 22,
+                              height: 22,
                               child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
+                                strokeWidth: 2.2,
                                 color: Color(0xFF1F1F1F),
                               ),
                             )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                // Custom Google 'G' icon badge
-                                Container(
-                                  width: 24,
-                                  height: 24,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Color(0xFF4285F4),
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SvgPicture.string(
+                                    _googleSvg,
+                                    width: 20,
+                                    height: 20,
                                   ),
-                                  child: const Center(
-                                    child: Text(
-                                      'G',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 15,
-                                      ),
+                                  const SizedBox(width: 12),
+                                  const Text(
+                                    'Continue with Google',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.1,
+                                      color: Color(0xFF1F1F1F),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Text(
-                                  'Continue with Google',
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                     ),
                   ),
+                  const SizedBox(height: 14),
 
-                  const SizedBox(height: 16),
-
-                  // Continue as Guest Option
+                  // Guest Mode Action
                   TextButton(
                     onPressed: _continueAsGuest,
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.onSurfaceVariant,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
-                    child: Text(
-                      'Explore as Guest',
-                      style: AppTypography.labelSmall.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                        decoration: TextDecoration.underline,
-                        letterSpacing: 0.4,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Explore as Guest',
+                          style: AppTypography.labelSmall.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.arrow_forward,
+                          size: 14,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Trust & Encryption Footnote
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 13,
+                        color: AppColors.outline.withValues(alpha: 0.6),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Private & secure • Encrypted library',
+                          style: AppTypography.labelSmall.copyWith(
+                            fontSize: 11.5,
+                            color: AppColors.outline.withValues(alpha: 0.6),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -248,24 +288,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildFeatureRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: AppColors.accentGold),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTypography.bodySans.copyWith(
-              color: AppColors.onSurface,
-              fontSize: 13.5,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

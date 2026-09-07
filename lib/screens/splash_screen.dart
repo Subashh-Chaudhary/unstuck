@@ -184,7 +184,7 @@ class _SplashScreenState extends State<SplashScreen>
                     'AI READING COMPANION',
                     textAlign: TextAlign.center,
                     style: AppTypography.labelCaps.copyWith(
-                      color: AppColors.accentGold.withOpacity(0.85),
+                      color: AppColors.accentGold.withValues(alpha: 0.85),
                       fontSize: 11,
                       letterSpacing: 2.2,
                     ),
