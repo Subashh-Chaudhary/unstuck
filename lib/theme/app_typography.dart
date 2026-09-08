@@ -88,7 +88,7 @@ abstract class AppTypography {
         color: AppColors.onSurfaceVariant,
       );
 
-  /// Create full TextTheme for MaterialApp
+  /// Create full TextTheme for MaterialApp (Dark Mode)
   static TextTheme get textTheme => TextTheme(
         displayLarge: displayLarge,
         headlineMedium: headlineMedium,
@@ -99,4 +99,65 @@ abstract class AppTypography {
         labelMedium: labelMedium,
         labelSmall: labelSmall,
       );
+
+  /// Create full TextTheme for MaterialApp (Light Mode / Parchment Paper)
+  static TextTheme get lightTextTheme {
+    const darkInk = Color(0xFF1D1A16);
+    const bodyInk = Color(0xFF2C2722);
+    const mutedInk = Color(0xFF6B645A);
+
+    return TextTheme(
+      displayLarge: GoogleFonts.playfairDisplay(
+        fontSize: 48,
+        fontWeight: FontWeight.w700,
+        height: 1.1,
+        letterSpacing: -0.02 * 48,
+        color: darkInk,
+      ),
+      headlineMedium: GoogleFonts.playfairDisplay(
+        fontSize: 32,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        color: darkInk,
+      ),
+      headlineSmall: GoogleFonts.playfairDisplay(
+        fontSize: 24,
+        fontWeight: FontWeight.w500,
+        height: 1.3,
+        color: darkInk,
+      ),
+      bodyLarge: GoogleFonts.playfairDisplay(
+        fontSize: 20,
+        fontWeight: FontWeight.w400,
+        fontStyle: FontStyle.italic,
+        height: 1.6,
+        color: bodyInk,
+      ),
+      bodyMedium: GoogleFonts.playfairDisplay(
+        fontSize: 17,
+        fontWeight: FontWeight.w400,
+        height: 1.6,
+        color: bodyInk,
+      ),
+      bodySmall: GoogleFonts.inter(
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        height: 1.6,
+        color: mutedInk,
+      ),
+      labelMedium: GoogleFonts.inter(
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        height: 18 / 13,
+        color: mutedInk,
+      ),
+      labelSmall: GoogleFonts.inter(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        height: 16 / 13,
+        letterSpacing: 0.02 * 13,
+        color: mutedInk,
+      ),
+    );
+  }
 }

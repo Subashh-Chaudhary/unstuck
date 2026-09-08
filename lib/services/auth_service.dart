@@ -75,6 +75,54 @@ class AuthService {
     }
   }
 
+  /// Authenticates using email and password
+  Future<AuthResponse> signInWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    final client = _supabase;
+    if (client == null) {
+      throw const AuthException('Supabase client is not initialized.');
+    }
+    try {
+      final response = await client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+      debugPrint('Supabase email sign-in successful: ${response.user?.email}');
+      return response;
+    } catch (e) {
+      debugPrint('AuthService.signInWithEmailPassword error: $e');
+      rethrow;
+    }
+  }
+
+  /// Creates a new user account with email, password, and optional full name
+  Future<AuthResponse> signUpWithEmailPassword({
+    required String email,
+    required String password,
+    String? fullName,
+  }) async {
+    final client = _supabase;
+    if (client == null) {
+      throw const AuthException('Supabase client is not initialized.');
+    }
+    try {
+      final response = await client.auth.signUp(
+        email: email,
+        password: password,
+        data: fullName != null && fullName.isNotEmpty
+            ? {'full_name': fullName}
+            : null,
+      );
+      debugPrint('Supabase email sign-up successful: ${response.user?.email}');
+      return response;
+    } catch (e) {
+      debugPrint('AuthService.signUpWithEmailPassword error: $e');
+      rethrow;
+    }
+  }
+
   /// Fetches profile metadata from public.profiles table
   Future<Map<String, dynamic>?> fetchUserProfile() async {
     final user = currentUser;

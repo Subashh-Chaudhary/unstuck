@@ -11,6 +11,7 @@ import 'screens/library_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan/scan_context_sheet.dart';
 import 'screens/splash_screen.dart';
+import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/responsive_navigation.dart';
 
@@ -38,11 +39,18 @@ class UnstuckApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Unstuck - AI Reading Companion',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      home: const SplashScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeService().themeModeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: 'Unstuck - AI Reading Companion',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          home: const SplashScreen(),
+        );
+      },
     );
   }
 }
