@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../main.dart';
+import 'onboarding/preference_onboarding_screen.dart';
 
 /// Official Google multi-color "G" vector SVG according to Google Identity Branding guidelines.
 const String _googleSvg = '''
@@ -38,8 +39,16 @@ class _LoginScreenState extends State<LoginScreen> {
       await _authService.signInWithGoogle();
       if (!mounted) return;
 
+      // Check whether this user has already completed onboarding
+      final hasOnboarded = await _authService.hasCompletedOnboarding();
+      if (!mounted) return;
+
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainHomeScreen()),
+        MaterialPageRoute(
+          builder: (_) => hasOnboarded
+              ? const MainHomeScreen()
+              : const PreferenceOnboardingScreen(),
+        ),
       );
     } catch (e) {
       if (!mounted) return;

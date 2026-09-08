@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
+import 'onboarding/preference_onboarding_screen.dart';
 import '../main.dart';
 
 
@@ -30,6 +31,8 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
+
+  final AuthService _authService = AuthService();
 
   bool _hasNavigated = false;
   Timer? _delayTimer;
@@ -104,19 +107,27 @@ class _SplashScreenState extends State<SplashScreen>
     }
   }
 
-  void _navigateToNextScreen() {
+  void _navigateToNextScreen() async {
     _delayTimer?.cancel();
     _delayTimer = null;
 
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
 
-    final targetScreen = widget.nextScreen ??
-        (AuthService().isAuthenticated
-            ? const MainHomeScreen()
-            : const LoginScreen());
+    Widget targetScreen;
+    if (widget.nextScreen != null) {
+      targetScreen = widget.nextScreen!;
+    } else if (_authService.isAuthenticated) {
+      // Check if the authenticated user still needs onboarding
+      final hasOnboarded = await _authService.hasCompletedOnboarding();
+      targetScreen = hasOnboarded
+          ? const MainHomeScreen()
+          : const PreferenceOnboardingScreen();
+    } else {
+      targetScreen = const LoginScreen();
+    }
 
-
+    if (!mounted) return;
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(

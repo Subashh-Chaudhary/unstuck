@@ -3,6 +3,7 @@ import 'package:google_generative_ai/google_generative_ai.dart';
 import '../config/api_config.dart';
 import '../models/reading_entry.dart';
 import '../models/scanned_passage.dart';
+import '../models/user_preferences.dart';
 
 /// Configurable service for calling Gemini API with custom system prompts and passage context.
 class GeminiService {
@@ -35,11 +36,15 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
 ''';
 
   /// Generates a complete ReadingEntry by querying the Gemini API or returning structured insights.
+  ///
+  /// Pass [userPrefs] to inject personalized reader context into the system prompt,
+  /// e.g. age range, preferred genres, and explanation language.
   Future<ReadingEntry> analyzePassage({
     required ScannedPassageSelection selection,
     String bookTitle = 'Scanned Passage',
     String author = 'Unknown Author',
     String? customSystemPrompt,
+    UserPreferences? userPrefs,
   }) async {
     final effectiveApiKey = apiKey ?? ApiConfig.geminiApiKey;
 
@@ -55,10 +60,17 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
 
       for (final currentModel in candidateModels) {
         try {
+          // Build personalised system prompt if user preferences are available
+          final readerContext = userPrefs?.toGeminiContext();
+          final basePrompt = customSystemPrompt ?? defaultSystemPrompt;
+          final effectiveSystemPrompt = readerContext != null
+              ? '$basePrompt\n\n$readerContext\nTailor your explanations accordingly.'
+              : basePrompt;
+
           final model = GenerativeModel(
             model: currentModel,
             apiKey: effectiveApiKey,
-            systemInstruction: Content.system(customSystemPrompt ?? defaultSystemPrompt),
+            systemInstruction: Content.system(effectiveSystemPrompt),
           );
 
           final prompt = '''
