@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/api_config.dart';
-import 'theme/app_theme.dart';
 import 'models/reading_entry.dart';
-import 'screens/splash_screen.dart';
+import 'screens/bookshelf_screen.dart';
 import 'screens/camera_scanner_screen.dart';
+import 'screens/discover_screen.dart';
 import 'screens/explanation_sheet.dart';
-import 'screens/saved_history_screen.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'screens/library_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/scan/scan_context_sheet.dart';
+import 'screens/splash_screen.dart';
+import 'theme/app_theme.dart';
 import 'widgets/responsive_navigation.dart';
 
 void main() async {
@@ -22,14 +26,12 @@ void main() async {
   if (ApiConfig.supabaseUrl.isNotEmpty && ApiConfig.supabaseAnonKey.isNotEmpty) {
     await Supabase.initialize(
       url: ApiConfig.supabaseUrl,
-      anonKey: ApiConfig.supabaseAnonKey,
+      publishableKey: ApiConfig.supabaseAnonKey,
     );
   }
 
   runApp(const UnstuckApp());
 }
-
-
 
 class UnstuckApp extends StatelessWidget {
   const UnstuckApp({super.key});
@@ -45,128 +47,86 @@ class UnstuckApp extends StatelessWidget {
   }
 }
 
-
+/// The main application shell hosting 5 destinations:
+/// - Index 0: [LibraryScreen] — personal reading log with saved entries
+/// - Index 1: [DiscoverScreen] — community quotes & highlights (Coming Soon)
+/// - Index 2: Scan (center action pill) — opens [ScanContextSheet] then [CameraScannerScreen]
+/// - Index 3: [BookshelfScreen] — 3 shelves: Currently Reading, Want to Read, Completed
+/// - Index 4: [ProfileScreen] — reading stats, preferences & sign-out
 class MainHomeScreen extends StatefulWidget {
-  const MainHomeScreen({super.key});
+  final int initialTabIndex;
+
+  const MainHomeScreen({
+    super.key,
+    this.initialTabIndex = 0,
+  });
 
   @override
   State<MainHomeScreen> createState() => _MainHomeScreenState();
 }
 
+/// Alias for [MainHomeScreen]
+typedef MainShell = MainHomeScreen;
+
 class _MainHomeScreenState extends State<MainHomeScreen> {
-  int _currentTabIndex = 0;
-  final List<ReadingEntry> _entries = ReadingEntry.initialEntries();
-  late ReadingEntry _selectedEntry;
+  late int _currentTabIndex;
 
   @override
   void initState() {
     super.initState();
-    _selectedEntry = _entries.first;
+    _currentTabIndex = widget.initialTabIndex;
   }
 
-  void _onScanCompleted(ReadingEntry newEntry) {
+  void _onTabSelected(int index) {
+    if (index == 2) {
+      _openScanFlow();
+      return;
+    }
     setState(() {
-      _entries.insert(0, newEntry);
-      _selectedEntry = newEntry;
-      _currentTabIndex = 0; // Switch to AI Explanation tab
+      _currentTabIndex = index;
     });
-
-    // Automatically show AI Explanation Sheet
-    ExplanationSheet.show(context, newEntry);
   }
 
-  void _toggleBookmark(ReadingEntry entry) {
-    setState(() {
-      entry.isBookmarked = !entry.isBookmarked;
-    });
+  Future<void> _openScanFlow() async {
+    // 1. Show the pre-scan context sheet (book picker or quick scan)
+    final scanContext = await ScanContextSheet.show(context);
+    if (!mounted || scanContext == null) return;
+
+    // 2. Open CameraScannerScreen with the chosen ScanContext
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CameraScannerScreen(
+          scanContext: scanContext,
+          onScanCompleted: (ReadingEntry newEntry) {
+            ExplanationSheet.show(context, newEntry);
+          },
+          onOpenSavedHistory: () {
+            setState(() {
+              _currentTabIndex = 0;
+            });
+            Navigator.of(context).pop();
+          },
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 900;
-
-    Widget bodyContent;
-    switch (_currentTabIndex) {
-      case 0: // AI Explanation Tab
-        bodyContent = ExplanationSheet(
-          entry: _selectedEntry,
-          onSaveToggle: () => _toggleBookmark(_selectedEntry),
-        );
-        break;
-      case 1: // Camera Scanner Tab
-        bodyContent = CameraScannerScreen(
-          onScanCompleted: _onScanCompleted,
-          onOpenSavedHistory: () {
-            setState(() {
-              _currentTabIndex = 2;
-            });
-          },
-        );
-        break;
-      case 2: // Saved History Tab
-      default:
-        bodyContent = SavedHistoryScreen(
-          entries: _entries,
-          onEntryTapped: (entry) {
-            setState(() {
-              _selectedEntry = entry;
-            });
-          },
-          onBookmarkToggled: _toggleBookmark,
-        );
-        break;
-    }
-
-    // On Desktop, display Master-Detail split view for Explanation and Saved History
-    if (isDesktop && _currentTabIndex != 1) {
-      return ResponsiveNavigation(
-        currentIndex: _currentTabIndex,
-        onTabSelected: (index) {
-          setState(() {
-            _currentTabIndex = index;
-          });
-        },
-        child: Row(
-          children: [
-            // Left Master List
-            Expanded(
-              flex: 5,
-              child: SavedHistoryScreen(
-                entries: _entries,
-                onEntryTapped: (entry) {
-                  setState(() {
-                    _selectedEntry = entry;
-                  });
-                },
-                onBookmarkToggled: _toggleBookmark,
-              ),
-            ),
-            const VerticalDivider(width: 1, color: Color(0xFF28282A)),
-            // Right Detail Panel
-            Expanded(
-              flex: 6,
-              child: Container(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                child: ExplanationSheet(
-                  entry: _selectedEntry,
-                  onSaveToggle: () => _toggleBookmark(_selectedEntry),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return ResponsiveNavigation(
       currentIndex: _currentTabIndex,
-      onTabSelected: (index) {
-        setState(() {
-          _currentTabIndex = index;
-        });
-      },
-      child: bodyContent,
+      onTabSelected: _onTabSelected,
+      onScanTap: _openScanFlow,
+      child: IndexedStack(
+        index: _currentTabIndex,
+        children: const [
+          LibraryScreen(),
+          DiscoverScreen(),
+          SizedBox.shrink(), // Placeholder for Scan action
+          BookshelfScreen(),
+          ProfileScreen(),
+        ],
+      ),
     );
   }
 }

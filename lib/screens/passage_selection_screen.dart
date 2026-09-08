@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../models/scan_context.dart';
 import '../models/scanned_passage.dart';
 import '../models/reading_entry.dart';
+import '../services/bookshelf_service.dart';
 import '../services/gemini_service.dart';
+import '../services/reading_entries_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/text_selection_overlay.dart';
@@ -10,11 +13,19 @@ import '../widgets/text_selection_overlay.dart';
 class PassageSelectionScreen extends StatefulWidget {
   final ScannedPassageSelection initialSelection;
   final Function(ReadingEntry entry)? onAnalysisCompleted;
+  final String bookTitle;
+  final String author;
+  final String? chapter;
+  final ScanContext? scanContext;
 
   const PassageSelectionScreen({
     super.key,
     required this.initialSelection,
     this.onAnalysisCompleted,
+    this.bookTitle = QuickScanContext.fallbackTitle,
+    this.author = QuickScanContext.fallbackAuthor,
+    this.chapter,
+    this.scanContext,
   });
 
   @override
@@ -24,9 +35,9 @@ class PassageSelectionScreen extends StatefulWidget {
 class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
   late ScannedPassageSelection _selection;
   final GeminiService _geminiService = GeminiService();
+  final ReadingEntriesService _entriesService = ReadingEntriesService();
+  final BookshelfService _bookshelfService = BookshelfService();
   bool _isAnalyzing = false;
-  final TextEditingController _bookTitleController = TextEditingController(text: 'Meditations');
-  final TextEditingController _authorController = TextEditingController(text: 'Marcus Aurelius');
 
   @override
   void initState() {
@@ -36,8 +47,6 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
 
   @override
   void dispose() {
-    _bookTitleController.dispose();
-    _authorController.dispose();
     super.dispose();
   }
 
@@ -81,12 +90,25 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
       final entry = await _geminiService
           .analyzePassage(
             selection: _selection,
-            bookTitle: _bookTitleController.text.trim(),
-            author: _authorController.text.trim(),
+            bookTitle: widget.bookTitle,
+            author: widget.author,
           )
           .timeout(const Duration(seconds: 30));
 
       if (!mounted) return;
+
+      // Persist to Supabase in the background (fire-and-forget)
+      _entriesService.saveEntry(entry, scanContext: widget.scanContext);
+
+      // Auto-upsert book to Bookshelf when using book context
+      final ctx = widget.scanContext;
+      if (ctx is BookScanContext && ctx.bookId == null) {
+        // User typed a title manually — create the book entry
+        _bookshelfService.upsertBook(
+          title: ctx.bookTitle,
+          author: ctx.author,
+        );
+      }
 
       if (widget.onAnalysisCompleted != null) {
         widget.onAnalysisCompleted!(entry);
@@ -96,12 +118,8 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
       debugPrint('Gemini analysis error or timeout: $e');
       if (!mounted) return;
 
-      final title = _bookTitleController.text.trim().isNotEmpty
-          ? _bookTitleController.text.trim()
-          : 'Scanned Book';
-      final authorName = _authorController.text.trim().isNotEmpty
-          ? _authorController.text.trim()
-          : 'Passage Author';
+      final title = widget.bookTitle;
+      final authorName = widget.author;
       final target = _selection.targetPhrase.isNotEmpty
           ? _selection.targetPhrase
           : 'Selected passage';
@@ -111,7 +129,7 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
         date: 'JUST NOW · LIVE SCAN',
         bookTitle: title,
         author: authorName,
-        chapter: 'Extracted Passage',
+        chapter: widget.chapter ?? 'Extracted Passage',
         content: target,
         analysis:
             'In "$title", $authorName highlights "$target". Surrounding context provides further grounding for this excerpt.',
@@ -146,15 +164,17 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
           icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white70, size: 18),
           onPressed: _isAnalyzing ? null : () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          'TAP PHRASE TO UNSTUCK',
-          style: AppTypography.labelCaps.copyWith(
-            color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
-            letterSpacing: 1.6,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: widget.scanContext is BookScanContext
+            ? _buildBookContextChip()
+            : Text(
+                'QUICK SCAN',
+                style: AppTypography.labelCaps.copyWith(
+                  color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
+                  letterSpacing: 1.6,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
         centerTitle: true,
       ),
       body: Stack(
@@ -176,6 +196,36 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
           ),
 
           if (_isAnalyzing) _buildLoadingOverlay(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookContextChip() {
+    final ctx = widget.scanContext as BookScanContext;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.accentGold.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.accentGold.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.menu_book_rounded, size: 13, color: AppColors.accentGold),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              ctx.bookTitle,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelSmall.copyWith(
+                color: AppColors.accentGold,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
     );

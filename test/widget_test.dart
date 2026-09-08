@@ -1,8 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unstuck/main.dart';
 
 void main() {
-  testWidgets('UnstuckApp renders splash screen and transitions to AI Explanation', (WidgetTester tester) async {
+  testWidgets('UnstuckApp renders splash screen and transitions to MainShell', (WidgetTester tester) async {
     await tester.pumpWidget(const UnstuckApp());
 
     // Initially shows splash screen title
@@ -22,10 +23,10 @@ void main() {
     await tester.tap(find.text('Explore as Guest'));
     await tester.pumpAndSettle();
 
-
-    // Now renders main home screen with AI Explanation
-    expect(find.text('AI EXPLANATION'), findsOneWidget);
-    expect(find.text('PLAIN ENGLISH MEANING'), findsOneWidget);
-
+    // Now renders MainShell with navigation
+    expect(find.text('Library'), findsWidgets);
+    expect(find.byIcon(Icons.camera_alt), findsWidgets);
+    expect(find.text('Discover'), findsWidgets);
+    expect(find.text('Profile'), findsWidgets);
   });
 }

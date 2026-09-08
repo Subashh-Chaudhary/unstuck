@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
 import '../models/reading_entry.dart';
+import '../models/scan_context.dart';
 import '../models/scanned_passage.dart';
 import '../services/ocr_service.dart';
 import 'passage_selection_screen.dart';
@@ -13,11 +14,15 @@ import 'passage_selection_screen.dart';
 class CameraScannerScreen extends StatefulWidget {
   final Function(ReadingEntry entry) onScanCompleted;
   final VoidCallback onOpenSavedHistory;
+  /// Optional scan context (book title, author, chapter, IDs).
+  /// Null means the sheet will open before the camera on first scan.
+  final ScanContext? scanContext;
 
   const CameraScannerScreen({
     super.key,
     required this.onScanCompleted,
     required this.onOpenSavedHistory,
+    this.scanContext,
   });
 
   @override
@@ -310,10 +315,26 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       return;
     }
 
+    final ctx = widget.scanContext;
+    String bookTitle = QuickScanContext.fallbackTitle;
+    String author = QuickScanContext.fallbackAuthor;
+    String? chapter;
+
+    if (ctx is BookScanContext) {
+      bookTitle = ctx.bookTitle;
+      author = ctx.author;
+      chapter = ctx.chapter;
+    }
+
     final newEntry = await Navigator.of(context).push<ReadingEntry>(
       MaterialPageRoute(
-        builder: (context) =>
-            PassageSelectionScreen(initialSelection: passageSelection),
+        builder: (context) => PassageSelectionScreen(
+          initialSelection: passageSelection,
+          bookTitle: bookTitle,
+          author: author,
+          chapter: chapter,
+          scanContext: ctx,
+        ),
       ),
     );
 
