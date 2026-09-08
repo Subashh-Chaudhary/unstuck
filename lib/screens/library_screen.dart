@@ -106,6 +106,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }).toList();
   }
 
+  int _countFor(String cat) {
+    if (cat == 'All') return _entries.length;
+    if (cat == 'Quotes') return _entries.where((e) => e.type == EntryType.quote).length;
+    if (cat == 'Vocabulary') return _entries.where((e) => e.type == EntryType.vocabulary).length;
+    if (cat == 'Notes') return _entries.where((e) => e.type == EntryType.note).length;
+    return 0;
+  }
+
   void _onSearchChanged(String val) {
     setState(() => _searchQuery = val);
     _loadEntries(refresh: true);
@@ -210,33 +218,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Filter chips
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: ['All', 'Quotes', 'Vocabulary', 'Notes'].map((cat) =>
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(cat),
-                                selected: _selectedCategory == cat,
-                                onSelected: (v) { if (v) setState(() => _selectedCategory = cat); },
-                                selectedColor: AppColors.primaryContainer,
-                                backgroundColor: AppColors.surfaceContainer,
-                                labelStyle: AppTypography.labelSmall.copyWith(
-                                  color: _selectedCategory == cat ? AppColors.onPrimaryContainer : AppColors.onSurfaceVariant,
-                                  fontWeight: _selectedCategory == cat ? FontWeight.w600 : FontWeight.w400,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: AppSpacing.borderRadiusFull,
-                                  side: BorderSide(color: _selectedCategory == cat ? AppColors.primaryContainer : AppColors.cardBorder),
-                                ),
-                              ),
-                            ),
-                          ).toList(),
-                        ),
+                      // Segmented Boutique Category Filter Bar
+                      _CategoryFilterBar(
+                        selectedCategory: _selectedCategory,
+                        onSelected: (cat) => setState(() => _selectedCategory = cat),
+                        countFor: _countFor,
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
                       const Divider(),
                     ],
                   ),
@@ -458,3 +446,125 @@ class _LibraryEntryCard extends StatelessWidget {
     );
   }
 }
+
+// ─── Boutique Segmented Category Filter Bar ─────────────────────────────────
+
+class _CategoryFilterBar extends StatelessWidget {
+  final String selectedCategory;
+  final ValueChanged<String> onSelected;
+  final int Function(String) countFor;
+
+  const _CategoryFilterBar({
+    required this.selectedCategory,
+    required this.onSelected,
+    required this.countFor,
+  });
+
+  static const List<({String label, IconData icon})> _categories = [
+    (label: 'All', icon: Icons.grid_view_rounded),
+    (label: 'Quotes', icon: Icons.format_quote_rounded),
+    (label: 'Vocabulary', icon: Icons.translate_rounded),
+    (label: 'Notes', icon: Icons.sticky_note_2_outlined),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Container(
+        height: 42,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: const Color(0xFF19181B),
+          borderRadius: BorderRadius.circular(21),
+          border: Border.all(
+            color: AppColors.cardBorder,
+            width: 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: _categories.map((cat) {
+            final isSelected = selectedCategory == cat.label;
+            final count = countFor(cat.label);
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: GestureDetector(
+                onTap: () => onSelected(cat.label),
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppColors.primaryContainer
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        cat.icon,
+                        size: 14,
+                        color: isSelected
+                            ? AppColors.onPrimaryContainer
+                            : AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        cat.label,
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 12.5,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected
+                              ? AppColors.onPrimaryContainer
+                              : AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (count > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.onPrimaryContainer.withValues(alpha: 0.15)
+                                : AppColors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                              color: isSelected
+                                  ? AppColors.onPrimaryContainer
+                                  : AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+}
+
