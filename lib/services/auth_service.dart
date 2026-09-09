@@ -108,14 +108,42 @@ class AuthService {
       throw const AuthException('Supabase client is not initialized.');
     }
     try {
+      final trimmedEmail = email.trim();
       final trimmedName = fullName?.trim();
+
+      // Check if an account with this email already exists in profiles (e.g. registered with Google)
+      try {
+        final existingProfile = await client
+            .from('profiles')
+            .select('id, email')
+            .eq('email', trimmedEmail)
+            .maybeSingle();
+
+        if (existingProfile != null) {
+          throw const AuthException(
+            'An account with this email already exists. If you previously signed in with Google, please tap "Continue with Google", or sign in with your password.',
+          );
+        }
+      } catch (profileErr) {
+        if (profileErr is AuthException) rethrow;
+        // Proceed to auth.signUp if profiles table check is inaccessible
+      }
+
       final response = await client.auth.signUp(
-        email: email.trim(),
+        email: trimmedEmail,
         password: password,
         data: trimmedName != null && trimmedName.isNotEmpty
             ? {'full_name': trimmedName}
             : null,
       );
+
+      // Supabase email enumeration defense returns an empty identities list when user already exists
+      if (response.user?.identities != null && response.user!.identities!.isEmpty) {
+        throw const AuthException(
+          'An account with this email already exists. If you previously signed in with Google, please tap "Continue with Google", or sign in with your password.',
+        );
+      }
+
       debugPrint('Supabase email sign-up successful: ${response.user?.email}');
       return response;
     } catch (e) {

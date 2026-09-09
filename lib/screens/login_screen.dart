@@ -65,14 +65,16 @@ class _LoginScreenState extends State<LoginScreen> {
       return 'Invalid email or password. Please check your details or create an account.';
     }
     if (raw.contains('User already registered') ||
-        raw.contains('user_already_exists')) {
-      return 'An account with this email already exists. Please sign in instead.';
+        raw.contains('user_already_exists') ||
+        raw.contains('already exists')) {
+      return 'An account with this email already exists. If you previously used Google, tap "Continue with Google", or sign in with your password.';
     }
     if (raw.contains('Password should be at least 6 characters')) {
       return 'Password must be at least 6 characters long.';
     }
-    if (raw.contains('Email not confirmed')) {
-      return 'Email confirmation is pending. Please verify your email.';
+    if (raw.contains('Email not confirmed') ||
+        raw.contains('email_not_confirmed')) {
+      return 'Email confirmation is pending. Please verify your email before signing in.';
     }
     if (raw.contains('SocketException') || raw.contains('network')) {
       return 'Network connection error. Please check your internet connection.';
@@ -103,6 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _isGoogleLoading = true;
+      _isEmailLoading = false;
       _errorMessage = null;
       _successMessage = null;
     });
@@ -154,6 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() {
       _isEmailLoading = true;
+      _isGoogleLoading = false;
       _errorMessage = null;
       _successMessage = null;
     });
@@ -185,8 +189,19 @@ class _LoginScreenState extends State<LoginScreen> {
             await _routeAfterAuth();
             return;
           }
-        } catch (_) {
-          // Direct sign-in blocked by pending confirmation
+        } catch (signInErr) {
+          final errStr = signInErr.toString();
+          if (errStr.contains('Email not confirmed') ||
+              errStr.contains('email_not_confirmed')) {
+            if (!mounted) return;
+            setState(() {
+              _isSignUp = false;
+              _errorMessage =
+                  'Account created! Please check your email to verify your address before signing in.';
+              _successMessage = null;
+            });
+            return;
+          }
         }
 
         if (!mounted) return;
@@ -195,7 +210,8 @@ class _LoginScreenState extends State<LoginScreen> {
           _emailController.clear();
           _passwordController.clear();
           _nameController.clear();
-          _successMessage = 'Account created successfully! You can now sign in.';
+          _successMessage =
+              'Account created successfully! You can now sign in.';
         });
       } else {
         await _authService.signInWithEmailPassword(
@@ -533,7 +549,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: _isAnyLoading ? null : _handleGoogleSignIn,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
+                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.8),
                         foregroundColor: const Color(0xFF1F1F1F),
+                        disabledForegroundColor: const Color(0xFF1F1F1F).withValues(alpha: 0.6),
                         elevation: 1.5,
                         shadowColor: Colors.black38,
                         shape: RoundedRectangleBorder(
