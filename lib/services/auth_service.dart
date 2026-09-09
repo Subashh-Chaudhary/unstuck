@@ -86,7 +86,7 @@ class AuthService {
     }
     try {
       final response = await client.auth.signInWithPassword(
-        email: email,
+        email: email.trim(),
         password: password,
       );
       debugPrint('Supabase email sign-in successful: ${response.user?.email}');
@@ -108,11 +108,12 @@ class AuthService {
       throw const AuthException('Supabase client is not initialized.');
     }
     try {
+      final trimmedName = fullName?.trim();
       final response = await client.auth.signUp(
-        email: email,
+        email: email.trim(),
         password: password,
-        data: fullName != null && fullName.isNotEmpty
-            ? {'full_name': fullName}
+        data: trimmedName != null && trimmedName.isNotEmpty
+            ? {'full_name': trimmedName}
             : null,
       );
       debugPrint('Supabase email sign-up successful: ${response.user?.email}');

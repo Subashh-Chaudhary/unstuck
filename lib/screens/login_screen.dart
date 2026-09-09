@@ -26,34 +26,149 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
+
+  bool _isSignUp = false;
+  bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
+  String? _successMessage;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _routeAfterAuth() async {
+    final hasOnboarded = await _authService.hasCompletedOnboarding();
+    if (!mounted) return;
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => hasOnboarded
+            ? const MainHomeScreen()
+            : const PreferenceOnboardingScreen(),
+      ),
+    );
+  }
 
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _successMessage = null;
     });
 
     try {
       await _authService.signInWithGoogle();
       if (!mounted) return;
-
-      // Check whether this user has already completed onboarding
-      final hasOnboarded = await _authService.hasCompletedOnboarding();
-      if (!mounted) return;
-
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => hasOnboarded
-              ? const MainHomeScreen()
-              : const PreferenceOnboardingScreen(),
-        ),
-      );
+      await _routeAfterAuth();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _errorMessage = e
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('AuthException: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleEmailAuth() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    final name = _nameController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please enter both email and password.';
+        _successMessage = null;
+      });
+      return;
+    }
+
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() {
+        _errorMessage = 'Please enter a valid email address.';
+        _successMessage = null;
+      });
+      return;
+    }
+
+    if (password.length < 6) {
+      setState(() {
+        _errorMessage = 'Password must be at least 6 characters.';
+        _successMessage = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+
+    try {
+      if (_isSignUp) {
+        final response = await _authService.signUpWithEmailPassword(
+          email: email,
+          password: password,
+          fullName: name.isNotEmpty ? name : null,
+        );
+
+        if (!mounted) return;
+
+        // If Supabase immediately logged the user in (email confirmation disabled):
+        if (response.session != null) {
+          await _routeAfterAuth();
+          return;
+        }
+
+        // Try direct sign-in in case auto-confirmation occurred:
+        try {
+          final signInRes = await _authService.signInWithEmailPassword(
+            email: email,
+            password: password,
+          );
+          if (signInRes.session != null) {
+            if (!mounted) return;
+            await _routeAfterAuth();
+            return;
+          }
+        } catch (_) {
+          // If direct sign-in is blocked by pending verification
+        }
+
+        if (!mounted) return;
+        setState(() {
+          _isSignUp = false;
+          _successMessage = 'Account created successfully! You can now sign in.';
+        });
+      } else {
+        await _authService.signInWithEmailPassword(
+          email: email,
+          password: password,
+        );
+        if (!mounted) return;
+        await _routeAfterAuth();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('AuthException: ', '');
       });
     } finally {
       if (mounted) {
@@ -76,7 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 380),
               child: Column(
@@ -85,8 +200,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   // Elegant Logo in Subtle Circular Halo
                   Container(
-                    width: 92,
-                    height: 92,
+                    width: 80,
+                    height: 80,
                     decoration: BoxDecoration(
                       color: AppColors.surfaceContainerLow,
                       shape: BoxShape.circle,
@@ -102,67 +217,133 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.all(16),
                     child: Image.asset(
                       'assets/images/logo.png',
                       fit: BoxFit.contain,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
 
                   // Stately Editorial Brand Title
                   Text(
                     'UNSTUCK',
                     style: AppTypography.displayLarge.copyWith(
                       color: AppColors.primary,
-                      fontSize: 32,
+                      fontSize: 30,
                       letterSpacing: 4.5,
                       fontWeight: FontWeight.w700,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
 
                   // Refined Editorial Headline & Subtitle
                   Text(
                     'Read difficult books with clarity.',
                     style: AppTypography.headlineSmall.copyWith(
                       color: AppColors.primary,
-                      fontSize: 18,
+                      fontSize: 17,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     'Untangle complex passages and archaic prose into clear, plain language.',
                     style: AppTypography.bodySans.copyWith(
                       color: AppColors.onSurfaceVariant.withValues(alpha: 0.85),
-                      fontSize: 13.5,
-                      height: 1.45,
+                      fontSize: 13,
+                      height: 1.4,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
 
-                  // Clean, Digestible Feature Highlights
-                  _buildFeatureRow(
-                    Icons.document_scanner_outlined,
-                    'Scan dense passages directly from physical books or screens',
+                  // Mode Switcher: Sign In vs Create Account
+                  Container(
+                    height: 44,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AppColors.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              if (_isSignUp) {
+                                setState(() {
+                                  _isSignUp = false;
+                                  _errorMessage = null;
+                                  _successMessage = null;
+                                });
+                              }
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: !_isSignUp
+                                    ? AppColors.surfaceContainerHigh
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Sign In',
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: !_isSignUp
+                                      ? AppColors.primary
+                                      : AppColors.outline,
+                                  fontWeight: !_isSignUp
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              if (!_isSignUp) {
+                                setState(() {
+                                  _isSignUp = true;
+                                  _errorMessage = null;
+                                  _successMessage = null;
+                                });
+                              }
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: _isSignUp
+                                    ? AppColors.surfaceContainerHigh
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Create Account',
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: _isSignUp
+                                      ? AppColors.primary
+                                      : AppColors.outline,
+                                  fontWeight: _isSignUp
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  _buildFeatureRow(
-                    Icons.auto_awesome_outlined,
-                    'Deconstruct archaic sentences into plain, intuitive English',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildFeatureRow(
-                    Icons.bookmark_outline_rounded,
-                    'Save your reading journey, reflections, and insights securely',
-                  ),
-
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 18),
 
                   // Error Message Banner (if any)
                   if (_errorMessage != null) ...[
@@ -175,24 +356,155 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, size: 18, color: AppColors.error),
+                          const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.error),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               _errorMessage!,
-                              style: AppTypography.labelSmall.copyWith(color: AppColors.error),
+                              style: AppTypography.labelSmall.copyWith(color: AppColors.error, fontSize: 12),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
                   ],
+
+                  // Success Message Banner (if any)
+                  if (_successMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4CAF50).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline_rounded, size: 18, color: Color(0xFF4CAF50)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _successMessage!,
+                              style: AppTypography.labelSmall.copyWith(color: const Color(0xFF81C784), fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
+                  // Email & Password Form Inputs
+                  if (_isSignUp) ...[
+                    _buildInputField(
+                      controller: _nameController,
+                      hintText: 'Full Name',
+                      icon: Icons.person_outline_rounded,
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  _buildInputField(
+                    controller: _emailController,
+                    hintText: 'Email address',
+                    icon: Icons.mail_outline_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 12),
+
+                  _buildInputField(
+                    controller: _passwordController,
+                    hintText: _isSignUp ? 'Password (min. 6 characters)' : 'Password',
+                    icon: Icons.lock_outline_rounded,
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 18,
+                        color: AppColors.outline,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Manual Email/Password Action Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _handleEmailAuth,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accentGold,
+                        foregroundColor: const Color(0xFF131315),
+                        elevation: 1,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Color(0xFF131315),
+                              ),
+                            )
+                          : Text(
+                              _isSignUp ? 'Create Account' : 'Sign In with Email',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.2,
+                                color: Color(0xFF131315),
+                              ),
+                            ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // Editorial Divider
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 1,
+                          color: AppColors.cardBorder,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Text(
+                          'OR',
+                          style: AppTypography.labelCaps.copyWith(
+                            fontSize: 10.5,
+                            color: AppColors.outline.withValues(alpha: 0.7),
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(
+                          height: 1,
+                          color: AppColors.cardBorder,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 18),
 
                   // Official Google Sign-In Pill Button
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
+                    height: 50,
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _handleGoogleSignIn,
                       style: ElevatedButton.styleFrom(
@@ -201,14 +513,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         elevation: 1.5,
                         shadowColor: Colors.black38,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(26),
+                          borderRadius: BorderRadius.circular(25),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
                       child: _isLoading
                           ? const SizedBox(
-                              width: 22,
-                              height: 22,
+                              width: 20,
+                              height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2,
                                 color: Color(0xFF1F1F1F),
@@ -240,14 +552,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+
+                  const SizedBox(height: 12),
 
                   // Guest Mode Action
                   TextButton(
                     onPressed: _continueAsGuest,
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.onSurfaceVariant,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -269,7 +582,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 32),
+
+                  const SizedBox(height: 20),
 
                   // Trust & Encryption Footnote
                   Row(
@@ -303,40 +617,46 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildFeatureRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerHigh,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.accentGold.withValues(alpha: 0.28),
-              width: 1,
-            ),
-          ),
-          child: Center(
-            child: Icon(
-              icon,
-              size: 14,
-              color: AppColors.accentGold,
-            ),
-          ),
+  Widget _buildInputField({
+    required TextEditingController controller,
+    required String hintText,
+    required IconData icon,
+    bool obscureText = false,
+    TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    Widget? suffixIcon,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: TextField(
+        controller: controller,
+        obscureText: obscureText,
+        keyboardType: keyboardType,
+        textCapitalization: textCapitalization,
+        style: AppTypography.bodySans.copyWith(
+          color: AppColors.onSurface,
+          fontSize: 14,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTypography.bodySans.copyWith(
-              fontSize: 12.5,
-              color: AppColors.onSurfaceVariant.withValues(alpha: 0.9),
-              height: 1.35,
-            ),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: AppTypography.bodySans.copyWith(
+            color: AppColors.outline.withValues(alpha: 0.7),
+            fontSize: 13.5,
           ),
+          prefixIcon: Icon(
+            icon,
+            size: 18,
+            color: AppColors.accentGold.withValues(alpha: 0.75),
+          ),
+          suffixIcon: suffixIcon,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         ),
-      ],
+      ),
     );
   }
 }
