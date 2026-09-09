@@ -32,7 +32,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isSignUp = false;
   bool _obscurePassword = true;
-  bool _isLoading = false;
+  bool _isEmailLoading = false;
+  bool _isGoogleLoading = false;
+  bool get _isAnyLoading => _isEmailLoading || _isGoogleLoading;
   String? _errorMessage;
   String? _successMessage;
 
@@ -42,6 +44,47 @@ class _LoginScreenState extends State<LoginScreen> {
     _passwordController.dispose();
     _nameController.dispose();
     super.dispose();
+  }
+
+  void _setAuthMode(bool isSignUp) {
+    if (_isSignUp == isSignUp) return;
+    setState(() {
+      _isSignUp = isSignUp;
+      _emailController.clear();
+      _passwordController.clear();
+      _nameController.clear();
+      _errorMessage = null;
+      _successMessage = null;
+    });
+  }
+
+  String _formatAuthError(dynamic error) {
+    final raw = error.toString();
+    if (raw.contains('Invalid login credentials') ||
+        raw.contains('invalid_credentials')) {
+      return 'Invalid email or password. Please check your details or create an account.';
+    }
+    if (raw.contains('User already registered') ||
+        raw.contains('user_already_exists')) {
+      return 'An account with this email already exists. Please sign in instead.';
+    }
+    if (raw.contains('Password should be at least 6 characters')) {
+      return 'Password must be at least 6 characters long.';
+    }
+    if (raw.contains('Email not confirmed')) {
+      return 'Email confirmation is pending. Please verify your email.';
+    }
+    if (raw.contains('SocketException') || raw.contains('network')) {
+      return 'Network connection error. Please check your internet connection.';
+    }
+
+    return raw
+        .replaceAll('AuthApiException(message: ', '')
+        .replaceAll('AuthException: ', '')
+        .replaceAll('Exception: ', '')
+        .replaceAll(RegExp(r', statusCode:.*$'), '')
+        .replaceAll(RegExp(r'\)$'), '')
+        .trim();
   }
 
   Future<void> _routeAfterAuth() async {
@@ -59,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleGoogleSignIn() async {
     setState(() {
-      _isLoading = true;
+      _isGoogleLoading = true;
       _errorMessage = null;
       _successMessage = null;
     });
@@ -71,14 +114,11 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e
-            .toString()
-            .replaceFirst('Exception: ', '')
-            .replaceFirst('AuthException: ', '');
+        _errorMessage = _formatAuthError(e);
       });
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isGoogleLoading = false);
       }
     }
   }
@@ -113,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() {
-      _isLoading = true;
+      _isEmailLoading = true;
       _errorMessage = null;
       _successMessage = null;
     });
@@ -128,7 +168,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
         if (!mounted) return;
 
-        // If Supabase immediately logged the user in (email confirmation disabled):
+        // If Supabase immediately logged the user in:
         if (response.session != null) {
           await _routeAfterAuth();
           return;
@@ -146,12 +186,15 @@ class _LoginScreenState extends State<LoginScreen> {
             return;
           }
         } catch (_) {
-          // If direct sign-in is blocked by pending verification
+          // Direct sign-in blocked by pending confirmation
         }
 
         if (!mounted) return;
         setState(() {
           _isSignUp = false;
+          _emailController.clear();
+          _passwordController.clear();
+          _nameController.clear();
           _successMessage = 'Account created successfully! You can now sign in.';
         });
       } else {
@@ -165,14 +208,11 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e
-            .toString()
-            .replaceFirst('Exception: ', '')
-            .replaceFirst('AuthException: ', '');
+        _errorMessage = _formatAuthError(e);
       });
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isEmailLoading = false);
       }
     }
   }
@@ -274,15 +314,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         Expanded(
                           child: GestureDetector(
-                            onTap: () {
-                              if (_isSignUp) {
-                                setState(() {
-                                  _isSignUp = false;
-                                  _errorMessage = null;
-                                  _successMessage = null;
-                                });
-                              }
-                            },
+                            onTap: () => _setAuthMode(false),
                             child: Container(
                               decoration: BoxDecoration(
                                 color: !_isSignUp
@@ -308,15 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         Expanded(
                           child: GestureDetector(
-                            onTap: () {
-                              if (!_isSignUp) {
-                                setState(() {
-                                  _isSignUp = true;
-                                  _errorMessage = null;
-                                  _successMessage = null;
-                                });
-                              }
-                            },
+                            onTap: () => _setAuthMode(true),
                             child: Container(
                               decoration: BoxDecoration(
                                 color: _isSignUp
@@ -438,7 +462,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
-                      onPressed: _isLoading ? null : _handleEmailAuth,
+                      onPressed: _isAnyLoading ? null : _handleEmailAuth,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.accentGold,
                         foregroundColor: const Color(0xFF131315),
@@ -447,7 +471,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(25),
                         ),
                       ),
-                      child: _isLoading
+                      child: _isEmailLoading
                           ? const SizedBox(
                               width: 20,
                               height: 20,
@@ -506,7 +530,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
-                      onPressed: _isLoading ? null : _handleGoogleSignIn,
+                      onPressed: _isAnyLoading ? null : _handleGoogleSignIn,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFF1F1F1F),
@@ -517,7 +541,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
-                      child: _isLoading
+                      child: _isGoogleLoading
                           ? const SizedBox(
                               width: 20,
                               height: 20,
@@ -557,7 +581,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   // Guest Mode Action
                   TextButton(
-                    onPressed: _continueAsGuest,
+                    onPressed: _isAnyLoading ? null : _continueAsGuest,
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
