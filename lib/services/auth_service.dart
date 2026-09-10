@@ -152,6 +152,51 @@ class AuthService {
     }
   }
 
+  /// Verifies a 6-digit email OTP token (e.g. sent during sign-up confirmation)
+  Future<AuthResponse> verifyEmailOtp({
+    required String email,
+    required String token,
+    OtpType type = OtpType.signup,
+  }) async {
+    final client = _supabase;
+    if (client == null) {
+      throw const AuthException('Supabase client is not initialized.');
+    }
+    try {
+      final response = await client.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: type,
+      );
+      debugPrint('AuthService.verifyEmailOtp successful: ${response.user?.email}');
+      return response;
+    } catch (e) {
+      debugPrint('AuthService.verifyEmailOtp error: $e');
+      rethrow;
+    }
+  }
+
+  /// Resends an OTP verification code to the given email address
+  Future<void> resendSignupOtp({
+    required String email,
+    OtpType type = OtpType.signup,
+  }) async {
+    final client = _supabase;
+    if (client == null) {
+      throw const AuthException('Supabase client is not initialized.');
+    }
+    try {
+      await client.auth.resend(
+        email: email.trim(),
+        type: type,
+      );
+      debugPrint('AuthService.resendSignupOtp successful: $email');
+    } catch (e) {
+      debugPrint('AuthService.resendSignupOtp error: $e');
+      rethrow;
+    }
+  }
+
   /// Fetches profile metadata from public.profiles table
   Future<Map<String, dynamic>?> fetchUserProfile() async {
     final user = currentUser;

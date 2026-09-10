@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
@@ -29,20 +31,31 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _otpController = TextEditingController();
 
   bool _isSignUp = false;
   bool _obscurePassword = true;
   bool _isEmailLoading = false;
   bool _isGoogleLoading = false;
-  bool get _isAnyLoading => _isEmailLoading || _isGoogleLoading;
+  bool get _isAnyLoading => _isEmailLoading || _isGoogleLoading || _isOtpSubmitting || _isResendingOtp;
   String? _errorMessage;
   String? _successMessage;
+
+  // In-App OTP Verification State
+  bool _isVerifyingOtp = false;
+  String _otpEmail = '';
+  Timer? _resendTimer;
+  int _resendCountdown = 0;
+  bool _isOtpSubmitting = false;
+  bool _isResendingOtp = false;
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
+    _otpController.dispose();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
@@ -195,31 +208,51 @@ class _LoginScreenState extends State<LoginScreen> {
               errStr.contains('email_not_confirmed')) {
             if (!mounted) return;
             setState(() {
-              _isSignUp = false;
-              _errorMessage =
-                  'Account created! Please check your email to verify your address before signing in.';
-              _successMessage = null;
+              _isVerifyingOtp = true;
+              _otpEmail = email;
+              _otpController.clear();
+              _errorMessage = null;
+              _successMessage = 'A 6-digit verification code was sent to $email.';
             });
+            _startResendTimer();
             return;
           }
         }
 
         if (!mounted) return;
         setState(() {
-          _isSignUp = false;
-          _emailController.clear();
-          _passwordController.clear();
-          _nameController.clear();
-          _successMessage =
-              'Account created successfully! You can now sign in.';
+          _isVerifyingOtp = true;
+          _otpEmail = email;
+          _otpController.clear();
+          _errorMessage = null;
+          _successMessage = 'A 6-digit verification code was sent to $email.';
         });
+        _startResendTimer();
       } else {
-        await _authService.signInWithEmailPassword(
-          email: email,
-          password: password,
-        );
-        if (!mounted) return;
-        await _routeAfterAuth();
+        try {
+          await _authService.signInWithEmailPassword(
+            email: email,
+            password: password,
+          );
+          if (!mounted) return;
+          await _routeAfterAuth();
+        } catch (signInErr) {
+          final errStr = signInErr.toString();
+          if (errStr.contains('Email not confirmed') ||
+              errStr.contains('email_not_confirmed')) {
+            if (!mounted) return;
+            setState(() {
+              _isVerifyingOtp = true;
+              _otpEmail = email;
+              _otpController.clear();
+              _errorMessage = null;
+              _successMessage = 'Please enter your 6-digit verification code.';
+            });
+            _startResendTimer();
+            return;
+          }
+          rethrow;
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -231,6 +264,117 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _isEmailLoading = false);
       }
     }
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    setState(() => _resendCountdown = 30);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCountdown <= 1) {
+        timer.cancel();
+        setState(() => _resendCountdown = 0);
+      } else {
+        setState(() => _resendCountdown--);
+      }
+    });
+  }
+
+  Future<void> _verifyOtp([String? explicitCode]) async {
+    final code = (explicitCode ?? _otpController.text).trim();
+    if (code.length != 6) {
+      setState(() {
+        _errorMessage = 'Please enter the complete 6-digit verification code.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isOtpSubmitting = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+
+    try {
+      final response = await _authService.verifyEmailOtp(
+        email: _otpEmail,
+        token: code,
+      );
+
+      if (!mounted) return;
+
+      if (response.session != null) {
+        await _routeAfterAuth();
+      } else {
+        // Try sign in with stored password if session wasn't auto-returned
+        final password = _passwordController.text.trim();
+        if (password.isNotEmpty) {
+          final signInRes = await _authService.signInWithEmailPassword(
+            email: _otpEmail,
+            password: password,
+          );
+          if (signInRes.session != null) {
+            if (!mounted) return;
+            await _routeAfterAuth();
+            return;
+          }
+        }
+        setState(() {
+          _isVerifyingOtp = false;
+          _isSignUp = false;
+          _successMessage = 'Email verified! Please sign in with your password.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Invalid or expired code. Please check your email or request a new code.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isOtpSubmitting = false);
+      }
+    }
+  }
+
+  Future<void> _resendOtp() async {
+    if (_resendCountdown > 0 || _isResendingOtp) return;
+    setState(() {
+      _isResendingOtp = true;
+      _errorMessage = null;
+      _successMessage = null;
+    });
+
+    try {
+      await _authService.resendSignupOtp(email: _otpEmail);
+      if (!mounted) return;
+      _startResendTimer();
+      setState(() {
+        _successMessage = 'A new 6-digit code has been sent to $_otpEmail.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = _formatAuthError(e);
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isResendingOtp = false);
+      }
+    }
+  }
+
+  void _cancelOtpVerification() {
+    _resendTimer?.cancel();
+    setState(() {
+      _isVerifyingOtp = false;
+      _otpController.clear();
+      _errorMessage = null;
+      _successMessage = null;
+    });
   }
 
   void _continueAsGuest() {
@@ -250,10 +394,12 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 380),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
+              child: _isVerifyingOtp
+                  ? _buildOtpVerificationView()
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                   // Elegant Logo in Subtle Circular Halo
                   Container(
                     width: 80,
@@ -699,6 +845,290 @@ class _LoginScreenState extends State<LoginScreen> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         ),
       ),
+    );
+  }
+
+  Widget _buildOtpVerificationView() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Mail Badge in Subtle Circular Halo
+        Container(
+          width: 76,
+          height: 76,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLow,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: AppColors.accentGold.withValues(alpha: 0.3),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accentGold.withValues(alpha: 0.1),
+                blurRadius: 28,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: const Icon(
+            Icons.mark_email_read_outlined,
+            size: 34,
+            color: AppColors.accentGold,
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // Title
+        Text(
+          'Check Your Email',
+          style: AppTypography.displayLarge.copyWith(
+            color: AppColors.primary,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+
+        Text(
+          'We sent a 6-digit verification code to:',
+          style: AppTypography.bodySans.copyWith(
+            color: AppColors.onSurfaceVariant.withValues(alpha: 0.85),
+            fontSize: 13.5,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+
+        // Target Email Chip with Edit button
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.cardBorder),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  _otpEmail,
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: _cancelOtpVerification,
+                child: const Icon(
+                  Icons.edit_outlined,
+                  size: 15,
+                  color: AppColors.accentGold,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        // Error Message Banner (if any)
+        if (_errorMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.error),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: AppTypography.labelSmall.copyWith(color: AppColors.error, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // Success Message Banner (if any)
+        if (_successMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF4CAF50).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_outline_rounded, size: 18, color: Color(0xFF4CAF50)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _successMessage!,
+                    style: AppTypography.labelSmall.copyWith(color: const Color(0xFF81C784), fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // 6-digit Code Input
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: AppColors.accentGold.withValues(alpha: 0.4),
+              width: 1.2,
+            ),
+          ),
+          child: TextField(
+            controller: _otpController,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 10,
+              fontFamily: 'Courier',
+            ),
+            decoration: InputDecoration(
+              hintText: '••••••',
+              hintStyle: TextStyle(
+                color: AppColors.outline.withValues(alpha: 0.4),
+                fontSize: 26,
+                letterSpacing: 10,
+                fontFamily: 'Courier',
+              ),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            ),
+            onChanged: (val) {
+              if (val.trim().length == 6) {
+                _verifyOtp(val.trim());
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Primary "Verify & Continue" button
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            onPressed: _isOtpSubmitting ? null : () => _verifyOtp(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: const Color(0xFF131315),
+              disabledBackgroundColor: AppColors.surfaceContainerHigh,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            child: _isOtpSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF131315)),
+                    ),
+                  )
+                : Text(
+                    'Verify & Continue',
+                    style: AppTypography.labelMedium.copyWith(
+                      color: const Color(0xFF131315),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Resend row
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              "Didn't receive the code? ",
+              style: AppTypography.bodySans.copyWith(
+                color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
+                fontSize: 13,
+              ),
+            ),
+            if (_resendCountdown > 0)
+              Text(
+                'Resend in ${_resendCountdown}s',
+                style: AppTypography.bodySans.copyWith(
+                  color: AppColors.accentGold,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              )
+            else
+              GestureDetector(
+                onTap: _isResendingOtp ? null : _resendOtp,
+                child: _isResendingOtp
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.accentGold),
+                        ),
+                      )
+                    : Text(
+                        'Resend Code',
+                        style: AppTypography.bodySans.copyWith(
+                          color: AppColors.accentGold,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // Back to login/signup
+        TextButton(
+          onPressed: _cancelOtpVerification,
+          child: Text(
+            'Back to sign in',
+            style: AppTypography.labelSmall.copyWith(
+              color: AppColors.outline,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
