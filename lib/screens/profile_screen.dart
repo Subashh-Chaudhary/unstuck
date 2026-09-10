@@ -33,7 +33,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   User? _user;
   UserPreferences? _prefs;
+  Map<String, dynamic>? _profileData;
   bool _isSigningOut = false;
+  bool _isSendingPasswordReset = false;
 
   int _totalScans = 0;
   int _bookmarked = 0;
@@ -67,6 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (client == null || userId == null) return;
 
       final prefs = await _authService.fetchUserPreferences();
+      final profileData = await _authService.fetchUserProfile();
 
       final entriesData = await client
           .from('reading_entries')
@@ -83,12 +86,102 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() {
         _prefs = prefs;
+        _profileData = profileData;
         _totalScans = entries.length;
         _bookmarked = entries.where((e) => e['is_bookmarked'] == true).length;
         _booksCount = books.length;
       });
     } catch (e) {
       debugPrint('ProfileScreen._loadData error: $e');
+    }
+  }
+
+  Future<void> _handleSendPasswordReset(String email) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Reset Password',
+          style: AppTypography.headlineSmall.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+        content: Text(
+          'Send a secure password reset code and verification link to $email?',
+          style: AppTypography.bodySans.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 13.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(
+              'Cancel',
+              style: AppTypography.bodySans.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(
+              'Send Email',
+              style: AppTypography.bodySans.copyWith(
+                color: AppColors.accentGold,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _isSendingPasswordReset = true);
+    try {
+      await _authService.sendPasswordResetEmail(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle, color: Color(0xFF4CAF50), size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Password reset email sent to $email. Check your inbox.',
+                  style: AppTypography.bodySans.copyWith(
+                    fontSize: 13,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          content: Text('Failed to send reset email: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSendingPasswordReset = false);
+      }
     }
   }
 
@@ -153,16 +246,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _openAuthModal() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AuthModalSheet(
-        onAuthSuccess: () {
-          _refreshUserState();
-          _loadData();
-        },
+  Future<void> _openAuthModal() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+    _refreshUserState();
+    _loadData();
+  }
+
+  Widget _buildAvatarFallback(String name, double fontSize) {
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceContainerHigh,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: AppTypography.displayLarge.copyWith(
+          color: AppColors.accentGold,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -187,10 +292,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final metadata = _user?.userMetadata ?? {};
-    final name = (metadata['full_name'] ?? metadata['name'] ?? (_user != null ? 'Reader' : 'Guest Reader')) as String;
+    final isGoogle = _authService.isGoogleUser(_user);
+    final isConfirmed = _user?.emailConfirmedAt != null;
+    final name = _authService.getUserDisplayName(_user, _profileData);
     final email = _user?.email ?? '';
-    final avatarUrl = (metadata['avatar_url'] ?? metadata['picture']) as String?;
+    final avatarUrl = (_user?.userMetadata?['avatar_url'] ??
+        _user?.userMetadata?['picture'] ??
+        _profileData?['avatar_url']) as String?;
     final isGuest = _user == null;
 
     return Scaffold(
@@ -210,21 +318,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     // ── Profile Header ────────────────────────────────────
                     Row(
                       children: [
-                        // Avatar
-                        CircleAvatar(
-                          radius: 32,
-                          backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                          backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                          child: avatarUrl == null
-                              ? Text(
-                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: AppTypography.headlineMedium.copyWith(
-                                    fontSize: 24,
-                                    color: theme.colorScheme.onSurface,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                )
-                              : null,
+                        // Boutique Avatar
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.accentGold.withValues(alpha: 0.5),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.accentGold.withValues(alpha: 0.12),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: avatarUrl != null && avatarUrl.isNotEmpty
+                                ? Image.network(
+                                    avatarUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) =>
+                                        _buildAvatarFallback(name, 24),
+                                  )
+                                : _buildAvatarFallback(name, 24),
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -251,6 +372,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              if (!isGuest) ...[
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    if (isGoogle) ...[
+                                      SvgPicture.string(_googleSvg, width: 12, height: 12),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Google Account Connected',
+                                        style: AppTypography.labelSmall.copyWith(
+                                          fontSize: 11,
+                                          color: AppColors.outline,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      const Icon(
+                                        Icons.mail_outline_rounded,
+                                        size: 13,
+                                        color: AppColors.accentGold,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Email Account',
+                                        style: AppTypography.labelSmall.copyWith(
+                                          fontSize: 11,
+                                          color: AppColors.outline,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      if (isConfirmed) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(
+                                              color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.check_circle, size: 8, color: Color(0xFF4CAF50)),
+                                              SizedBox(width: 3),
+                                              Text(
+                                                'VERIFIED',
+                                                style: TextStyle(
+                                                  fontSize: 8.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF4CAF50),
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -475,7 +660,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      'Email',
+                                      'Email Address',
                                       style: AppTypography.bodySans.copyWith(
                                         fontWeight: FontWeight.w500,
                                         fontSize: 14,
@@ -493,6 +678,156 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ],
                               ),
                             ),
+                            Divider(
+                              height: 1,
+                              indent: 16,
+                              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Sign-in Method',
+                                      style: AppTypography.bodySans.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 14,
+                                        color: theme.colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isGoogle) ...[
+                                        SvgPicture.string(_googleSvg, width: 14, height: 14),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Google OAuth',
+                                          style: AppTypography.bodySans.copyWith(
+                                            fontSize: 13,
+                                            color: theme.colorScheme.onSurface,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ] else ...[
+                                        const Icon(
+                                          Icons.password_rounded,
+                                          size: 15,
+                                          color: AppColors.accentGold,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Email & Password',
+                                          style: AppTypography.bodySans.copyWith(
+                                            fontSize: 13,
+                                            color: theme.colorScheme.onSurface,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Divider(
+                              height: 1,
+                              indent: 16,
+                              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Cloud Library',
+                                      style: AppTypography.bodySans.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 14,
+                                        color: theme.colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: Color(0xFF4CAF50),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Active & Synced',
+                                        style: AppTypography.bodySans.copyWith(
+                                          fontSize: 13,
+                                          color: const Color(0xFF4CAF50),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!isGoogle) ...[
+                              Divider(
+                                height: 1,
+                                indent: 16,
+                                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              ),
+                              InkWell(
+                                onTap: _isSendingPasswordReset ? null : () => _handleSendPasswordReset(email),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Reset Password',
+                                              style: AppTypography.bodySans.copyWith(
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: 14,
+                                                color: theme.colorScheme.onSurface,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Send password reset email to $email',
+                                              style: AppTypography.bodySans.copyWith(
+                                                fontSize: 12,
+                                                color: theme.colorScheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (_isSendingPasswordReset)
+                                        const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      else
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20,
+                                          color: AppColors.outline,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                             Divider(
                               height: 1,
                               indent: 16,

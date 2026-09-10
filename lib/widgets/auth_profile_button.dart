@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/auth_service.dart';
 import '../screens/login_screen.dart';
+import '../screens/profile_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
@@ -29,9 +30,11 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
 
   void _showProfileSheet(User user) {
     final metadata = user.userMetadata ?? {};
-    final fullName = metadata['full_name'] ?? metadata['name'] ?? 'Reader';
+    final fullName = _authService.getUserDisplayName(user);
     final email = user.email ?? '';
     final avatarUrl = metadata['avatar_url'] ?? metadata['picture'];
+    final isGoogle = _authService.isGoogleUser(user);
+    final isConfirmed = user.emailConfirmedAt != null;
 
     showModalBottomSheet(
       context: context,
@@ -146,20 +149,67 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  SvgPicture.string(
-                                    _googleSvg,
-                                    width: 12,
-                                    height: 12,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    'Google Account Connected',
-                                    style: AppTypography.labelSmall.copyWith(
-                                      fontSize: 11,
-                                      color: AppColors.outline,
-                                      fontWeight: FontWeight.w500,
+                                  if (isGoogle) ...[
+                                    SvgPicture.string(
+                                      _googleSvg,
+                                      width: 12,
+                                      height: 12,
                                     ),
-                                  ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Google Account Connected',
+                                      style: AppTypography.labelSmall.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.outline,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ] else ...[
+                                    const Icon(
+                                      Icons.mail_outline_rounded,
+                                      size: 13,
+                                      color: AppColors.accentGold,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Email Account',
+                                      style: AppTypography.labelSmall.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.outline,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    if (isConfirmed) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(4),
+                                          border: Border.all(
+                                            color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.check_circle, size: 8, color: Color(0xFF4CAF50)),
+                                            SizedBox(width: 3),
+                                            Text(
+                                              'VERIFIED',
+                                              style: TextStyle(
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF4CAF50),
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ],
                               ),
                             ],
@@ -216,7 +266,52 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 12),
+
+                  // Quick shortcut to Preferences & Settings
+                  InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.tune_rounded,
+                            size: 18,
+                            color: AppColors.accentGold,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Profile & Reading Settings',
+                              style: AppTypography.bodySans.copyWith(
+                                color: AppColors.onSurface,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: AppColors.outline,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Sign Out Button
                   SizedBox(
@@ -295,7 +390,9 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
   Widget _buildAvatarFallback(String name, {double radius = 18}) {
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
     return Container(
-      color: AppColors.surfaceContainerHigh,
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceContainerHigh,
+      ),
       alignment: Alignment.center,
       child: Text(
         initial,
@@ -318,7 +415,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
         if (user != null) {
           final metadata = user.userMetadata ?? {};
           final avatarUrl = metadata['avatar_url'] ?? metadata['picture'];
-          final fullName = metadata['full_name'] ?? metadata['name'] ?? 'User';
+          final fullName = _authService.getUserDisplayName(user);
 
           return GestureDetector(
             onTap: () => _showProfileSheet(user),

@@ -369,8 +369,56 @@ class AuthService {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // Sign Out
+  // Sign Out & Password Reset
   // ─────────────────────────────────────────────────────────────
+
+  /// Sends a password reset email using Supabase Auth
+  Future<void> sendPasswordResetEmail(String email) async {
+    final client = _supabase;
+    if (client == null) {
+      throw const AuthException('Supabase client is not initialized.');
+    }
+    try {
+      await client.auth.resetPasswordForEmail(email.trim());
+      debugPrint('Password reset email sent to $email');
+    } catch (e) {
+      debugPrint('AuthService.sendPasswordResetEmail error: $e');
+      rethrow;
+    }
+  }
+
+  /// Checks whether the user signed in using Google OAuth
+  bool isGoogleUser(User? user) {
+    if (user == null) return false;
+    final provider = user.appMetadata['provider'];
+    if (provider == 'google') return true;
+    final identities = user.identities;
+    if (identities != null && identities.any((i) => i.provider.toLowerCase() == 'google')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Resolves the user's best display name across metadata, profile, and email prefix
+  String getUserDisplayName(User? user, [Map<String, dynamic>? profileData]) {
+    if (user == null) return 'Guest Reader';
+    final metaName = user.userMetadata?['full_name'] ?? user.userMetadata?['name'];
+    if (metaName != null && metaName.toString().trim().isNotEmpty) {
+      return metaName.toString().trim();
+    }
+    final profileName = profileData?['full_name'];
+    if (profileName != null && profileName.toString().trim().isNotEmpty) {
+      return profileName.toString().trim();
+    }
+    final email = user.email;
+    if (email != null && email.contains('@')) {
+      final local = email.split('@').first;
+      if (local.isNotEmpty) {
+        return local[0].toUpperCase() + local.substring(1);
+      }
+    }
+    return 'Reader';
+  }
 
   /// Signs the user out from both Google and Supabase
   Future<void> signOut() async {
@@ -384,5 +432,4 @@ class AuthService {
     }
     await _supabase?.auth.signOut();
   }
-
 }
