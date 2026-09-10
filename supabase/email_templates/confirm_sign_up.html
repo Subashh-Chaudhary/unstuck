@@ -7,97 +7,118 @@
   <meta name="supported-color-schemes" content="dark">
   <title>Confirm your Unstuck account</title>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap');
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #131315;
+      color: #EEE3D2;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
     @media only screen and (max-width: 600px) {
-      .email-container { width: 100% !important; padding: 12px !important; }
-      .email-card { padding: 28px 20px !important; border-radius: 12px !important; }
-      .otp-code { font-size: 28px !important; letter-spacing: 6px !important; }
+      .wrapper { padding: 32px 20px !important; }
+      .otp-code { font-size: 32px !important; letter-spacing: 6px !important; }
+      .headline { font-size: 25px !important; }
+      .body-text { font-size: 15px !important; }
+      .btn { width: 100% !important; box-sizing: border-box !important; text-align: center !important; }
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #0D0D0F; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #FAFAFA; -webkit-font-smoothing: antialiased; line-height: 1.5;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #0D0D0F; width: 100%; min-height: 100vh;">
+<body style="margin: 0; padding: 0; background-color: #131315; color: #EEE3D2; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <!-- Full-bleed background -->
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #131315; width: 100%; margin: 0; padding: 0;">
     <tr>
-      <td align="center" class="email-container" style="padding: 48px 16px;">
-        <!-- Main Card -->
-        <table role="presentation" class="email-card" width="500" cellspacing="0" cellpadding="0" border="0" style="width: 500px; max-width: 500px; background-color: #17171A; border: 1px solid #28282D; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);">
+      <td align="center" class="wrapper" style="padding: 56px 24px;">
+        
+        <!-- Max-width Content Column (No outer card framing) -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 540px; width: 100%; text-align: left;">
           
-          <!-- Logo & Header -->
+          <!-- Logo & Brand Header -->
           <tr>
-            <td align="center" style="padding: 36px 32px 24px 32px;">
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                <tr>
-                  <td align="center" style="background-color: #121214; border: 1px solid #333338; border-radius: 16px; width: 64px; height: 64px; text-align: center;">
-                    <img src="data:image/png;base64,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" width="48" height="48" alt="Unstuck" style="display: block; border: 0; border-radius: 10px;" />
-                  </td>
-                </tr>
-              </table>
-              <div style="margin-top: 12px; font-size: 14px; font-weight: 700; letter-spacing: 2.5px; color: #DCA43C; text-transform: uppercase;">
+            <td align="center" style="padding-bottom: 40px;">
+              <img src="https://iili.io/nKSCERp.png" width="84" height="84" alt="Unstuck" style="display: block; width: 84px; height: 84px; border-radius: 20px; border: 1px solid rgba(229, 169, 60, 0.3); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); margin-bottom: 16px;" />
+              <div style="font-family: 'Playfair Display', Georgia, serif; font-size: 18px; font-weight: 700; letter-spacing: 3.5px; color: #EEE3D2; text-transform: uppercase;">
                 UNSTUCK
+              </div>
+              <div style="font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500; letter-spacing: 1.5px; color: #969086; text-transform: uppercase; margin-top: 4px;">
+                AI Reading Companion
               </div>
             </td>
           </tr>
 
-          <!-- Divider -->
+          <!-- Heading -->
           <tr>
-            <td style="padding: 0 32px;">
-              <div style="height: 1px; background-color: #26262B;"></div>
+            <td style="padding-bottom: 16px;">
+              <h1 class="headline" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 30px; font-weight: 700; color: #EEE3D2; letter-spacing: -0.5px; line-height: 1.25;">
+                Confirm your email address
+              </h1>
             </td>
           </tr>
 
-          <!-- Content Body -->
+          <!-- Body Description -->
           <tr>
-            <td style="padding: 32px 32px 28px 32px;">
-              <h1 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 600; color: #FAFAFA; letter-spacing: -0.2px;">
-                Confirm your email address
-              </h1>
-              <p style="margin: 0 0 24px 0; font-size: 14.5px; line-height: 22px; color: #A1A1AA;">
-                Please confirm your email address to complete your registration for Unstuck.
+            <td style="padding-bottom: 32px;">
+              <p class="body-text" style="margin: 0; font-size: 16.5px; line-height: 27px; color: #D8D2C9;">
+                Welcome to Unstuck. Enter this verification code in the mobile app to activate your account and begin reading without friction:
               </p>
+            </td>
+          </tr>
 
-              <!-- Primary Button -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 24px;">
-                <tr>
-                  <td align="center">
-                    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                      <tr>
-                        <td align="center" style="border-radius: 8px; background-color: #DCA43C;">
-                          <a href="{{ .ConfirmationURL }}" target="_blank" style="display: inline-block; padding: 12px 32px; font-size: 14px; font-weight: 600; color: #121214; text-decoration: none; border-radius: 8px;">
-                            Confirm Email
-                          </a>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- OTP Code Container -->
-              <div style="padding: 16px 20px; background-color: #1F1F24; border: 1px solid #2F2F36; border-radius: 10px; text-align: center;">
-                <div style="font-size: 12px; color: #8C8C94; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;">
-                  Verification Code
+          <!-- High-Visibility OTP Code Box -->
+          <tr>
+            <td style="padding-bottom: 32px;">
+              <div style="background-color: #1C1B1E; border: 1.5px solid #2F2E33; border-radius: 14px; padding: 26px 20px; text-align: center;">
+                <div style="font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #969086; margin-bottom: 12px;">
+                  Your Verification Code
                 </div>
-                <div class="otp-code" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 30px; font-weight: 700; color: #DCA43C; letter-spacing: 8px;">
+                <div class="otp-code" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 700; color: #E5A93C; letter-spacing: 8px; line-height: 1;">
                   {{ .Token }}
                 </div>
               </div>
+            </td>
+          </tr>
 
-              <!-- Security notice -->
-              <p style="margin: 24px 0 0 0; font-size: 12.5px; line-height: 18px; color: #71717A;">
-                This code and link will expire in 15 minutes. If you did not request this, you can safely ignore this email.
+          <!-- Primary Button Link -->
+          <tr>
+            <td style="padding-bottom: 36px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width: 100%;">
+                <tr>
+                  <td align="center">
+                    <a href="{{ .ConfirmationURL }}" target="_blank" class="btn" style="display: inline-block; background-color: #E5A93C; color: #131315; font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0.3px; text-decoration: none; padding: 16px 44px; border-radius: 10px; box-shadow: 0 4px 16px rgba(229, 169, 60, 0.25);">
+                      Confirm Email Address
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Security Note -->
+          <tr>
+            <td style="padding-bottom: 48px; border-bottom: 1px solid #242327;">
+              <p style="margin: 0; font-size: 13.5px; line-height: 22px; color: #8A847C;">
+                This code and link expire in 15 minutes. If you didn't create an Unstuck account, no action is needed and you can safely ignore this email.
               </p>
             </td>
           </tr>
 
-          <!-- Footer -->
+          <!-- Clean Footer -->
           <tr>
-            <td align="center" style="background-color: #121214; padding: 20px 32px; border-top: 1px solid #222226;">
-              <p style="margin: 0; font-size: 12px; color: #52525B;">
+            <td style="padding-top: 32px; text-align: center;">
+              <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: 500; color: #6E6962;">
                 Unstuck · Never get stuck on a page again.
+              </p>
+              <p style="margin: 0; font-size: 12px; color: #524E48;">
+                You received this email because an account was registered with your email address.
               </p>
             </td>
           </tr>
 
         </table>
+
       </td>
     </tr>
   </table>

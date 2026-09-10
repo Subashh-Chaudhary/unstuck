@@ -212,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
               _otpEmail = email;
               _otpController.clear();
               _errorMessage = null;
-              _successMessage = 'A 6-digit verification code was sent to $email.';
+              _successMessage = 'A verification code was sent to $email.';
             });
             _startResendTimer();
             return;
@@ -225,7 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _otpEmail = email;
           _otpController.clear();
           _errorMessage = null;
-          _successMessage = 'A 6-digit verification code was sent to $email.';
+          _successMessage = 'A verification code was sent to $email.';
         });
         _startResendTimer();
       } else {
@@ -246,7 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
               _otpEmail = email;
               _otpController.clear();
               _errorMessage = null;
-              _successMessage = 'Please enter your 6-digit verification code.';
+              _successMessage = 'Please enter your verification code.';
             });
             _startResendTimer();
             return;
@@ -285,9 +285,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _verifyOtp([String? explicitCode]) async {
     final code = (explicitCode ?? _otpController.text).trim();
-    if (code.length != 6) {
+    if (code.length < 6 || code.length > 8) {
       setState(() {
-        _errorMessage = 'Please enter the complete 6-digit verification code.';
+        _errorMessage = 'Please enter your verification code (6 to 8 digits).';
       });
       return;
     }
@@ -353,7 +353,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       _startResendTimer();
       setState(() {
-        _successMessage = 'A new 6-digit code has been sent to $_otpEmail.';
+        _successMessage = 'A new verification code has been sent to $_otpEmail.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -894,7 +894,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
 
         Text(
-          'We sent a 6-digit verification code to:',
+          'We sent a verification code to:',
           style: AppTypography.bodySans.copyWith(
             color: AppColors.onSurfaceVariant.withValues(alpha: 0.85),
             fontSize: 13.5,
@@ -989,7 +989,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 14),
         ],
 
-        // 6-digit Code Input
+        // Verification Code Input (supports 6 to 8 digits)
         Container(
           decoration: BoxDecoration(
             color: AppColors.surfaceContainerLow,
@@ -1005,28 +1005,29 @@ class _LoginScreenState extends State<LoginScreen> {
             textAlign: TextAlign.center,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
+              LengthLimitingTextInputFormatter(8),
             ],
             style: const TextStyle(
               color: AppColors.primary,
-              fontSize: 26,
+              fontSize: 24,
               fontWeight: FontWeight.w700,
-              letterSpacing: 10,
+              letterSpacing: 6,
               fontFamily: 'Courier',
             ),
             decoration: InputDecoration(
-              hintText: '••••••',
+              hintText: '••••••••',
               hintStyle: TextStyle(
                 color: AppColors.outline.withValues(alpha: 0.4),
-                fontSize: 26,
-                letterSpacing: 10,
+                fontSize: 24,
+                letterSpacing: 6,
                 fontFamily: 'Courier',
               ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             ),
             onChanged: (val) {
-              if (val.trim().length == 6) {
+              final len = val.trim().length;
+              if (len == 8) {
                 _verifyOtp(val.trim());
               }
             },

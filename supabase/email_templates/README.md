@@ -1,19 +1,21 @@
-# Unstuck Transactional Email Templates (Professional Standard)
+# Unstuck Transactional Email Templates (Boutique Standard)
 
-These templates have been completely redesigned following top-tier industry standards (inspired by Stripe, Linear, Apple, and Vercel transactional design).
+These templates have been designed following the **Unstuck Boutique Theme** aesthetic, discarding artificial outer card boxes in favor of a clean, seamless, content-first reading experience.
 
-### Improvements:
-1. **Authentic Unstuck Logo**: Incorporates the official Unstuck logo embedded as an optimized, retina-ready asset inside an elegant circular frame with the golden `UNSTUCK` wordmark.
-2. **Zero AI Slop / Fluff**: Eliminated generic marketing adjectives and cheesy icons (sparkles, generic emojis). The copy is direct, human, crisp, and professional.
-3. **Executive Dark Aesthetic**: 
-   - Background: Dark executive canvas (`#0D0D0F`)
-   - Card: Deep charcoal (`#17171A`) with subtle 1px border (`#28282D`)
-   - Brand Accent: Exact Unstuck gold (`#DCA43C`) matching the logo vectors.
-   - Typography: Clean system font stack with high-contrast text (`#FAFAFA` primary, `#A1A1AA` secondary).
-4. **Actionable Interaction**:
-   - Single-tap primary CTA button with clear click target.
-   - Clean, monospace letter-spaced 6-digit OTP code box (`ui-monospace`, `letter-spacing: 8px`).
-   - Standard security expiration notes and support footer.
+### Design Principles:
+1. **Prominent Official Logo**:
+   - High-resolution **84px × 84px** Unstuck logo badge with smooth 20px corners and gold edge glow.
+   - Distinct brand header: `UNSTUCK` in tracked Playfair Display + `AI READING COMPANION` in muted parchment.
+2. **Seamless Full-Bleed Layout**:
+   - Discarded nested cards, shadows, and boxes-in-boxes.
+   - Clean 540px reading column on `#131315` (the official `AppColors.background`).
+3. **High-Visibility Typography**:
+   - Large, legible editorial headline (30px Playfair Display in `#EEE3D2`).
+   - Generous body copy (16.5px in `#D8D2C9`, line-height 27px) for high legibility on mobile and desktop.
+4. **Bold OTP Presentation**:
+   - Massive 40px code displayed in Unstuck Gold (`#E5A93C`) with monospace 8px tracking, making 6-to-8 digit codes instantly readable.
+5. **High-Touch Primary Action**:
+   - Full-size 16px CTA button with 16px × 44px padding in Unstuck Gold (`#E5A93C`) with deep dark `#131315` text.
 
 ---
 
