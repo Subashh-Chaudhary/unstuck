@@ -298,7 +298,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isGoogle = _authService.isGoogleUser(_user);
+    final hasGoogle = _authService.hasGoogleAuth(_user);
+    final hasEmail = _authService.hasEmailAuth(_user);
     final isConfirmed = _user?.emailConfirmedAt != null;
     final name = _authService.getUserDisplayName(_user, _profileData);
     final email = _user?.email ?? '';
@@ -378,70 +379,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              if (!isGuest) ...[
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    if (isGoogle) ...[
-                                      SvgPicture.string(_googleSvg, width: 12, height: 12),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'Google Account Connected',
-                                        style: AppTypography.labelSmall.copyWith(
-                                          fontSize: 11,
-                                          color: theme.colorScheme.outline,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ] else ...[
-                                      const Icon(
-                                        Icons.mail_outline_rounded,
-                                        size: 13,
-                                        color: AppColors.accentGold,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'Email Account',
-                                        style: AppTypography.labelSmall.copyWith(
-                                          fontSize: 11,
-                                          color: theme.colorScheme.outline,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      if (isConfirmed) ...[
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
-                                            borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(
-                                              color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
-                                              width: 0.8,
+                                if (!isGuest) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      if (hasEmail)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.mail_outline_rounded,
+                                              size: 13,
+                                              color: AppColors.accentGold,
                                             ),
-                                          ),
-                                          child: const Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(Icons.check_circle, size: 8, color: Color(0xFF4CAF50)),
-                                              SizedBox(width: 3),
-                                              Text(
-                                                'VERIFIED',
-                                                style: TextStyle(
-                                                  fontSize: 8.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF4CAF50),
-                                                  letterSpacing: 0.5,
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'Email Account',
+                                              style: AppTypography.labelSmall.copyWith(
+                                                fontSize: 11,
+                                                color: theme.colorScheme.outline,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                            if (isConfirmed) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                  border: Border.all(
+                                                    color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
+                                                    width: 0.8,
+                                                  ),
+                                                ),
+                                                child: const Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(Icons.check_circle, size: 8, color: Color(0xFF4CAF50)),
+                                                    SizedBox(width: 3),
+                                                    Text(
+                                                      'VERIFIED',
+                                                      style: TextStyle(
+                                                        fontSize: 8.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xFF4CAF50),
+                                                        letterSpacing: 0.5,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ],
-                                          ),
+                                          ],
                                         ),
-                                      ],
+                                      if (hasGoogle)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SvgPicture.string(_googleSvg, width: 12, height: 12),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              hasEmail ? 'Google Linked' : 'Google Account Connected',
+                                              style: AppTypography.labelSmall.copyWith(
+                                                fontSize: 11,
+                                                color: theme.colorScheme.outline,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                     ],
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                ],
                             ],
                           ),
                         ),
@@ -703,36 +716,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     ),
                                   ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
-                                      if (isGoogle) ...[
-                                        SvgPicture.string(_googleSvg, width: 14, height: 14),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Google OAuth',
-                                          style: AppTypography.bodySans.copyWith(
-                                            fontSize: 13,
-                                            color: theme.colorScheme.onSurface,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                                      if (hasEmail)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.password_rounded,
+                                              size: 15,
+                                              color: AppColors.accentGold,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'Email & Password',
+                                              style: AppTypography.bodySans.copyWith(
+                                                fontSize: 13,
+                                                color: theme.colorScheme.onSurface,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ] else ...[
-                                        const Icon(
-                                          Icons.password_rounded,
-                                          size: 15,
-                                          color: AppColors.accentGold,
+                                      if (hasGoogle)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            SvgPicture.string(_googleSvg, width: 14, height: 14),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              hasEmail ? 'Google OAuth' : 'Google OAuth',
+                                              style: AppTypography.bodySans.copyWith(
+                                                fontSize: 13,
+                                                color: theme.colorScheme.onSurface,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Email & Password',
-                                          style: AppTypography.bodySans.copyWith(
-                                            fontSize: 13,
-                                            color: theme.colorScheme.onSurface,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
                                     ],
                                   ),
                                 ],
@@ -782,7 +806,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ],
                               ),
                             ),
-                            if (!isGoogle) ...[
+                            if (hasEmail) ...[
                               Divider(
                                 height: 1,
                                 indent: 16,
@@ -831,6 +855,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         ),
                                     ],
                                   ),
+                                ),
+                              ),
+                            ] else if (hasGoogle) ...[
+                              Divider(
+                                height: 1,
+                                indent: 16,
+                                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Password & Security',
+                                            style: AppTypography.bodySans.copyWith(
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: 14,
+                                              color: theme.colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Managed securely via Google OAuth',
+                                            style: AppTypography.bodySans.copyWith(
+                                              fontSize: 12,
+                                              color: theme.colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 18,
+                                      color: theme.colorScheme.outline,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

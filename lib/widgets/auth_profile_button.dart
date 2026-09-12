@@ -33,7 +33,8 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
     final fullName = _authService.getUserDisplayName(user);
     final email = user.email ?? '';
     final avatarUrl = metadata['avatar_url'] ?? metadata['picture'];
-    final isGoogle = _authService.isGoogleUser(user);
+    final hasGoogle = _authService.hasGoogleAuth(user);
+    final hasEmail = _authService.hasEmailAuth(user);
     final isConfirmed = user.emailConfirmedAt != null;
 
     final theme = Theme.of(context);
@@ -150,69 +151,81 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
-                              Row(
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  if (isGoogle) ...[
-                                    SvgPicture.string(
-                                      _googleSvg,
-                                      width: 12,
-                                      height: 12,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      'Google Account Connected',
-                                      style: AppTypography.labelSmall.copyWith(
-                                        fontSize: 11,
-                                        color: colorScheme.outline,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ] else ...[
-                                    const Icon(
-                                      Icons.mail_outline_rounded,
-                                      size: 13,
-                                      color: AppColors.accentGold,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      'Email Account',
-                                      style: AppTypography.labelSmall.copyWith(
-                                        fontSize: 11,
-                                        color: colorScheme.outline,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    if (isConfirmed) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(4),
-                                          border: Border.all(
-                                            color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
-                                            width: 0.8,
+                                  if (hasEmail)
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.mail_outline_rounded,
+                                          size: 13,
+                                          color: AppColors.accentGold,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          'Email Account',
+                                          style: AppTypography.labelSmall.copyWith(
+                                            fontSize: 11,
+                                            color: colorScheme.outline,
+                                            fontWeight: FontWeight.w500,
                                           ),
                                         ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.check_circle, size: 8, color: Color(0xFF4CAF50)),
-                                            SizedBox(width: 3),
-                                            Text(
-                                              'VERIFIED',
-                                              style: TextStyle(
-                                                fontSize: 8.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF4CAF50),
-                                                letterSpacing: 0.5,
+                                        if (isConfirmed) ...[
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF4CAF50).withValues(alpha: 0.15),
+                                              borderRadius: BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color: const Color(0xFF4CAF50).withValues(alpha: 0.4),
+                                                width: 0.8,
                                               ),
                                             ),
-                                          ],
+                                            child: const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.check_circle, size: 8, color: Color(0xFF4CAF50)),
+                                                SizedBox(width: 3),
+                                                Text(
+                                                  'VERIFIED',
+                                                  style: TextStyle(
+                                                    fontSize: 8.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFF4CAF50),
+                                                    letterSpacing: 0.5,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  if (hasGoogle)
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SvgPicture.string(
+                                          _googleSvg,
+                                          width: 12,
+                                          height: 12,
                                         ),
-                                      ),
-                                    ],
-                                  ],
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          hasEmail ? 'Google Linked' : 'Google Account Connected',
+                                          style: AppTypography.labelSmall.copyWith(
+                                            fontSize: 11,
+                                            color: colorScheme.outline,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                 ],
                               ),
                             ],

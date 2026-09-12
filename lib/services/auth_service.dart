@@ -387,16 +387,41 @@ class AuthService {
     }
   }
 
-  /// Checks whether the user signed in using Google OAuth
-  bool isGoogleUser(User? user) {
+  /// Checks whether the user has a Google OAuth identity/provider linked
+  bool hasGoogleAuth(User? user) {
     if (user == null) return false;
     final provider = user.appMetadata['provider'];
     if (provider == 'google') return true;
+    final providers = user.appMetadata['providers'];
+    if (providers is List && providers.contains('google')) return true;
     final identities = user.identities;
     if (identities != null && identities.any((i) => i.provider.toLowerCase() == 'google')) {
       return true;
     }
     return false;
+  }
+
+  /// Checks whether the user has an Email/Password identity/provider linked
+  bool hasEmailAuth(User? user) {
+    if (user == null) return false;
+    final provider = user.appMetadata['provider'];
+    if (provider == 'email') return true;
+    final providers = user.appMetadata['providers'];
+    if (providers is List && providers.contains('email')) return true;
+    final identities = user.identities;
+    if (identities != null && identities.any((i) => i.provider.toLowerCase() == 'email')) {
+      return true;
+    }
+    // If user has an email address and primary provider was not exclusively google
+    if (user.email != null && user.email!.isNotEmpty && provider != 'google') {
+      return true;
+    }
+    return false;
+  }
+
+  /// Checks whether the user is exclusively a Google OAuth user (no email/password credentials)
+  bool isGoogleUser(User? user) {
+    return hasGoogleAuth(user) && !hasEmailAuth(user);
   }
 
   /// Resolves the user's best display name across metadata, profile, and email prefix
