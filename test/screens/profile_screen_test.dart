@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unstuck/screens/profile_screen.dart';
 import 'package:unstuck/services/theme_service.dart';
 import 'package:unstuck/theme/app_theme.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('ProfileScreen & ThemeService Tests', () {
     test('ThemeService updates theme mode properly', () {
       final service = ThemeService();
@@ -92,9 +97,9 @@ void main() {
       await tester.tap(signInBtn.first);
       await tester.pumpAndSettle();
 
-      // Verify modal sheet appears
+      // Verify auth view appears
       expect(find.text('Continue with Google'), findsOneWidget);
-      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Email address'), findsOneWidget);
       expect(find.text('Password'), findsOneWidget);
     });
   });

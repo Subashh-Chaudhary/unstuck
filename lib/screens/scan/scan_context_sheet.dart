@@ -108,12 +108,14 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final bottomPad = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceContainerLow,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainer,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottomPad),
       child: Column(
@@ -127,7 +129,7 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.outlineVariant,
+                color: colorScheme.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -149,7 +151,7 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
               Text(
                 'Scanning from a book?',
                 style: AppTypography.headlineSmall.copyWith(
-                  color: AppColors.primary,
+                  color: colorScheme.primary,
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
@@ -160,7 +162,7 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
           Text(
             'Pick a book for context — or do a quick scan.',
             style: AppTypography.bodySans.copyWith(
-              color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
+              color: colorScheme.onSurfaceVariant,
               fontSize: 13,
             ),
           ),
@@ -176,24 +178,24 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
             Text(
               'MY BOOKSHELF',
               style: AppTypography.labelCaps.copyWith(
-                color: AppColors.onSurfaceVariant,
+                color: colorScheme.onSurfaceVariant,
                 fontSize: 10,
-                letterSpacing: 1.5,
+                letterSpacing: 1.4,
               ),
             ),
             const SizedBox(height: 10),
             SizedBox(
-              height: 96,
+              height: 86,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: _shelfBooks.length + 1, // +1 for "Add manually"
-                separatorBuilder: (context, index) => const SizedBox(width: 10),
-                itemBuilder: (context, i) {
+                itemCount: _shelfBooks.length + 1, // +1 for "Enter manually"
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (ctx, i) {
                   if (i == _shelfBooks.length) {
                     return _AddBookTile(
                       onTap: () => setState(() {
-                        _showManualEntry = !_showManualEntry;
                         _selectedBook = null;
+                        _showManualEntry = true;
                       }),
                     );
                   }
@@ -210,73 +212,90 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
             const SizedBox(height: 16),
           ],
 
-          // ── Manual Entry Fields ────────────────────────────────────
+          // ── Manual book entry (when toggled or shelf empty) ────────
           if (_showManualEntry || _shelfBooks.isEmpty) ...[
             if (_shelfBooks.isNotEmpty)
-              Text(
-                'OR ENTER MANUALLY',
-                style: AppTypography.labelCaps.copyWith(
-                  color: AppColors.onSurfaceVariant,
-                  fontSize: 10,
-                  letterSpacing: 1.5,
-                ),
-              ),
-            const SizedBox(height: 10),
-            _SheetTextField(
-              controller: _titleCtrl,
-              hint: 'Book title...',
-              icon: Icons.book_outlined,
-            ),
-            const SizedBox(height: 8),
-            _SheetTextField(
-              controller: _authorCtrl,
-              hint: 'Author (optional)',
-              icon: Icons.person_outline,
-            ),
-            const SizedBox(height: 8),
-          ],
-
-          // ── Chapter field (expandable) ─────────────────────────────
-          if (_selectedBook != null || _showManualEntry) ...[
-            GestureDetector(
-              onTap: () => setState(() => _showChapterField = !_showChapterField),
-              child: Row(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(
-                    _showChapterField
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 16,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
                   Text(
-                    _showChapterField ? 'Hide chapter / page' : 'Add chapter / page? (optional)',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                      fontSize: 12,
+                    'BOOK DETAILS',
+                    style: AppTypography.labelCaps.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 10,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _showManualEntry = false;
+                      _titleCtrl.clear();
+                      _authorCtrl.clear();
+                    }),
+                    child: Text(
+                      'Cancel',
+                      style: AppTypography.bodySans.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
               ),
+            const SizedBox(height: 8),
+            _SheetTextField(
+              controller: _titleCtrl,
+              hint: 'Book Title (e.g. Meditations)',
+              icon: Icons.title_rounded,
             ),
-            if (_showChapterField) ...[
-              const SizedBox(height: 8),
-              _SheetTextField(
-                controller: _chapterCtrl,
-                hint: 'e.g. Chapter 3, Page 142',
-                icon: Icons.bookmark_outline,
-              ),
-            ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            _SheetTextField(
+              controller: _authorCtrl,
+              hint: 'Author (e.g. Marcus Aurelius)',
+              icon: Icons.person_outline_rounded,
+            ),
+            const SizedBox(height: 8),
           ],
 
-          // ── Confirm Book Scan button (shown when a book is ready) ──
-          if (_selectedBook != null ||
-              (_showManualEntry && _titleCtrl.text.trim().isNotEmpty)) ...[
+          // ── Optional Chapter / Section field ───────────────────────
+          if (_selectedBook != null && !_showChapterField)
+            GestureDetector(
+              onTap: () => setState(() => _showChapterField = true),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.add_rounded,
+                        size: 14, color: colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Add chapter or section (optional)',
+                      style: AppTypography.bodySans.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          if (_showChapterField && _selectedBook != null) ...[
+            _SheetTextField(
+              controller: _chapterCtrl,
+              hint: 'Chapter / Section (e.g. Chapter 4)',
+              icon: Icons.bookmark_border_rounded,
+            ),
+            const SizedBox(height: 8),
+          ],
+
+          const SizedBox(height: 8),
+
+          // ── Confirm / Scan with Book CTA ───────────────────────────
+          if (_selectedBook != null || _showManualEntry) ...[
             ListenableBuilder(
-              listenable: _titleCtrl,
-              builder: (context, child) {
+              listenable: Listenable.merge([_titleCtrl, _authorCtrl]),
+              builder: (ctx, _) {
                 final canConfirm =
                     _selectedBook != null || _titleCtrl.text.trim().isNotEmpty;
                 return SizedBox(
@@ -314,8 +333,8 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
               icon: const Icon(Icons.bolt_rounded, size: 18),
               label: const Text('Quick Scan — no book needed'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.onSurfaceVariant,
-                side: const BorderSide(color: AppColors.outlineVariant),
+                foregroundColor: colorScheme.onSurfaceVariant,
+                side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(25),
                 ),
@@ -343,6 +362,9 @@ class _BookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -351,10 +373,10 @@ class _BookTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.accentGold.withValues(alpha: 0.14)
-              : AppColors.surfaceContainerHigh,
+              : colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.accentGold : AppColors.outlineVariant,
+            color: isSelected ? AppColors.accentGold : colorScheme.outlineVariant.withValues(alpha: 0.5),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -368,7 +390,7 @@ class _BookTile extends StatelessWidget {
               Icon(
                 Icons.menu_book_rounded,
                 size: 22,
-                color: AppColors.onSurfaceVariant.withValues(alpha: 0.6),
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
               ),
             const SizedBox(height: 6),
             Padding(
@@ -380,7 +402,7 @@ class _BookTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.labelSmall.copyWith(
                   fontSize: 10,
-                  color: isSelected ? AppColors.accentGold : AppColors.onSurfaceVariant,
+                  color: isSelected ? AppColors.accentGold : colorScheme.onSurfaceVariant,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                   height: 1.3,
                 ),
@@ -399,15 +421,18 @@ class _AddBookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 68,
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerHigh,
+          color: colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
             width: 1.0,
           ),
         ),
@@ -417,7 +442,7 @@ class _AddBookTile extends StatelessWidget {
             Icon(
               Icons.add_rounded,
               size: 22,
-              color: AppColors.onSurfaceVariant.withValues(alpha: 0.6),
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
             ),
             const SizedBox(height: 6),
             Text(
@@ -425,7 +450,7 @@ class _AddBookTile extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTypography.labelSmall.copyWith(
                 fontSize: 10,
-                color: AppColors.onSurfaceVariant,
+                color: colorScheme.onSurfaceVariant,
                 height: 1.3,
               ),
             ),
@@ -449,29 +474,32 @@ class _SheetTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return TextField(
       controller: controller,
       style: AppTypography.bodySans.copyWith(
-        color: AppColors.onSurface,
+        color: colorScheme.onSurface,
         fontSize: 14,
       ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: AppTypography.labelSmall.copyWith(
-          color: AppColors.onSurfaceVariant.withValues(alpha: 0.6),
+          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
           fontSize: 13,
         ),
-        prefixIcon: Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
+        prefixIcon: Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
         filled: true,
-        fillColor: AppColors.surfaceContainerHigh,
+        fillColor: colorScheme.surfaceContainerHigh,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.cardBorder),
+          borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.cardBorder),
+          borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

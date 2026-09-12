@@ -58,11 +58,14 @@ class _BookshelfScreenState extends State<BookshelfScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: RefreshIndicator(
         color: AppColors.accentGold,
-        backgroundColor: AppColors.surfaceContainer,
+        backgroundColor: colorScheme.surfaceContainer,
         onRefresh: _loadBooks,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -75,12 +78,12 @@ class _BookshelfScreenState extends State<BookshelfScreen>
                   children: [
                     Text(
                       'Bookshelf',
-                      style: AppTypography.displayLarge.copyWith(color: AppColors.primary),
+                      style: AppTypography.displayLarge.copyWith(color: colorScheme.primary),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Books from your scans & reading journey',
-                      style: AppTypography.bodySans.copyWith(color: AppColors.onSurfaceVariant),
+                      style: AppTypography.bodySans.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -89,8 +92,8 @@ class _BookshelfScreenState extends State<BookshelfScreen>
             ),
 
             if (_isLoading)
-              const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+              SliverFillRemaining(
+                child: Center(child: CircularProgressIndicator(color: colorScheme.primary)),
               )
             else if (_books.isEmpty)
               SliverFillRemaining(
@@ -99,17 +102,17 @@ class _BookshelfScreenState extends State<BookshelfScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.auto_stories_outlined, size: 52, color: AppColors.outlineVariant),
+                      Icon(Icons.auto_stories_outlined, size: 52, color: colorScheme.outlineVariant),
                       const SizedBox(height: 18),
                       Text(
                         'Your bookshelf is empty',
-                        style: AppTypography.headlineSmall.copyWith(color: AppColors.onSurfaceVariant),
+                        style: AppTypography.headlineSmall.copyWith(color: colorScheme.onSurface),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 10),
                       Text(
                         'Books appear here automatically when you do a book-context scan. You can also enter a book title in the Scan sheet.',
-                        style: AppTypography.bodySans.copyWith(color: AppColors.onSurfaceVariant),
+                        style: AppTypography.bodySans.copyWith(color: colorScheme.onSurfaceVariant),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 80),
@@ -161,6 +164,9 @@ class _ShelfSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     if (books.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
 
     return SliverToBoxAdapter(
@@ -172,7 +178,7 @@ class _ShelfSection extends StatelessWidget {
             child: Text(
               title,
               style: AppTypography.labelCaps.copyWith(
-                color: AppColors.onSurfaceVariant,
+                color: colorScheme.onSurfaceVariant,
                 fontSize: 11,
                 letterSpacing: 1.4,
               ),
@@ -212,9 +218,12 @@ class _BookCard extends StatelessWidget {
   final Future<void> Function(UserBook) onRemove;
 
   void _showOptions(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surfaceContainerLow,
+      backgroundColor: colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -226,22 +235,22 @@ class _BookCard extends StatelessWidget {
           children: [
             Text(
               book.title,
-              style: AppTypography.headlineSmall.copyWith(color: AppColors.primary),
+              style: AppTypography.headlineSmall.copyWith(color: colorScheme.primary),
             ),
-            Text(book.author, style: AppTypography.bodySans.copyWith(color: AppColors.onSurfaceVariant)),
+            Text(book.author, style: AppTypography.bodySans.copyWith(color: colorScheme.onSurfaceVariant)),
             const SizedBox(height: 20),
             ...ReadingStatus.values.where((s) => s != book.status).map((s) =>
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(_statusIcon(s), color: AppColors.onSurfaceVariant, size: 20),
-                title: Text('Move to ${s.label}', style: AppTypography.bodySans),
+                leading: Icon(_statusIcon(s), color: colorScheme.onSurfaceVariant, size: 20),
+                title: Text('Move to ${s.label}', style: AppTypography.bodySans.copyWith(color: colorScheme.onSurface)),
                 onTap: () {
                   Navigator.pop(context);
                   onStatusChanged(book, s);
                 },
               ),
             ),
-            const Divider(),
+            Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
@@ -268,14 +277,17 @@ class _BookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return GestureDetector(
       onTap: () => _showOptions(context),
       child: Container(
         width: 115,
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainer,
+          color: colorScheme.surfaceContainer,
           borderRadius: AppSpacing.borderRadiusLg,
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,7 +296,7 @@ class _BookCard extends StatelessWidget {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
+                  color: colorScheme.surfaceContainerHigh,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                   image: book.coverUrl != null
                       ? DecorationImage(
@@ -298,7 +310,7 @@ class _BookCard extends StatelessWidget {
                         child: Icon(
                           Icons.menu_book_rounded,
                           size: 32,
-                          color: AppColors.onSurfaceVariant.withValues(alpha: 0.4),
+                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                         ),
                       )
                     : null,
@@ -316,7 +328,7 @@ class _BookCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.labelSmall.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppColors.onSurface,
+                      color: colorScheme.onSurface,
                       fontSize: 11,
                       height: 1.3,
                     ),
@@ -327,7 +339,7 @@ class _BookCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.onSurfaceVariant,
+                      color: colorScheme.onSurfaceVariant,
                       fontSize: 10,
                     ),
                   ),

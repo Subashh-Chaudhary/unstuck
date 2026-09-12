@@ -31,6 +31,8 @@ void main() async {
     );
   }
 
+  await ThemeService().init();
+
   runApp(const UnstuckApp());
 }
 

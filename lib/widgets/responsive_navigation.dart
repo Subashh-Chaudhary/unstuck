@@ -36,7 +36,7 @@ class ResponsiveNavigation extends StatelessWidget {
     final isTablet = width >= 600 && width < 900;
 
     if (isDesktop || isTablet) {
-      return _buildDesktopRail(isDesktop);
+      return _buildDesktopRail(context, isDesktop);
     }
 
     return _buildMobileBar(context);
@@ -44,9 +44,12 @@ class ResponsiveNavigation extends StatelessWidget {
 
   // ─── Desktop / Tablet Side Rail ──────────────────────────────────────────
 
-  Widget _buildDesktopRail(bool isDesktop) {
+  Widget _buildDesktopRail(BuildContext context, bool isDesktop) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Row(
         children: [
           NavigationRail(
@@ -62,8 +65,8 @@ class ResponsiveNavigation extends StatelessWidget {
                 onTabSelected(i);
               }
             },
-            backgroundColor: AppColors.surfaceContainerLow,
-            indicatorColor: AppColors.primaryContainer.withValues(alpha: 0.3),
+            backgroundColor: colorScheme.surfaceContainerLow,
+            indicatorColor: colorScheme.primaryContainer.withValues(alpha: 0.5),
             extended: isDesktop,
             minExtendedWidth: 220,
             leading: Padding(
@@ -97,7 +100,7 @@ class ResponsiveNavigation extends StatelessWidget {
                         Text(
                           'Unstuck',
                           style: AppTypography.headlineSmall.copyWith(
-                            color: AppColors.primary,
+                            color: colorScheme.primary,
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.5,
@@ -154,30 +157,30 @@ class ResponsiveNavigation extends StatelessWidget {
                 ],
               ),
             ),
-            destinations: const [
+            destinations: [
               NavigationRailDestination(
-                icon: Icon(Icons.menu_book_outlined, size: 22),
-                selectedIcon: Icon(Icons.menu_book, size: 22, color: AppColors.primary),
-                label: Text('Library', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                icon: Icon(Icons.menu_book_outlined, size: 22, color: colorScheme.onSurfaceVariant),
+                selectedIcon: Icon(Icons.menu_book, size: 22, color: colorScheme.primary),
+                label: Text('Library', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colorScheme.onSurface)),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.explore_outlined, size: 22),
-                selectedIcon: Icon(Icons.explore, size: 22, color: AppColors.primary),
-                label: Text('Discover', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                icon: Icon(Icons.explore_outlined, size: 22, color: colorScheme.onSurfaceVariant),
+                selectedIcon: Icon(Icons.explore, size: 22, color: colorScheme.primary),
+                label: Text('Discover', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colorScheme.onSurface)),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.auto_stories_outlined, size: 22),
-                selectedIcon: Icon(Icons.auto_stories, size: 22, color: AppColors.primary),
-                label: Text('Bookshelf', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                icon: Icon(Icons.auto_stories_outlined, size: 22, color: colorScheme.onSurfaceVariant),
+                selectedIcon: Icon(Icons.auto_stories, size: 22, color: colorScheme.primary),
+                label: Text('Bookshelf', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colorScheme.onSurface)),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.person_outline, size: 22),
-                selectedIcon: Icon(Icons.person, size: 22, color: AppColors.primary),
-                label: Text('Profile', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                icon: Icon(Icons.person_outline, size: 22, color: colorScheme.onSurfaceVariant),
+                selectedIcon: Icon(Icons.person, size: 22, color: colorScheme.primary),
+                label: Text('Profile', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colorScheme.onSurface)),
               ),
             ],
           ),
-          const VerticalDivider(width: 1, thickness: 1, color: AppColors.cardBorder),
+          VerticalDivider(width: 1, thickness: 1, color: colorScheme.outlineVariant),
           Expanded(child: child),
         ],
       ),
@@ -187,8 +190,22 @@ class ResponsiveNavigation extends StatelessWidget {
   // ─── Mobile Floating Bottom Bar ──────────────────────────────────────────
 
   Widget _buildMobileBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final barColor = isDark
+        ? const Color(0xEE161619)
+        : colorScheme.surfaceContainer.withValues(alpha: 0.94);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : colorScheme.outlineVariant.withValues(alpha: 0.6);
+    final shadowColor = isDark
+        ? Colors.black.withValues(alpha: 0.6)
+        : const Color(0xFF2C2722).withValues(alpha: 0.12);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           child,
@@ -203,17 +220,17 @@ class ResponsiveNavigation extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 440),
                   height: 70,
                   decoration: BoxDecoration(
-                    color: const Color(0xEE161619),
+                    color: barColor,
                     borderRadius: BorderRadius.circular(35),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: borderColor,
                       width: 1.0,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        blurRadius: 30,
-                        offset: const Offset(0, 10),
+                        color: shadowColor,
+                        blurRadius: isDark ? 30 : 20,
+                        offset: const Offset(0, 8),
                       ),
                       BoxShadow(
                         color: AppColors.accentGold.withValues(alpha: 0.04),
@@ -315,13 +332,14 @@ class _BoutiqueNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = AppColors.primary;
-    final inactiveColor = AppColors.onSurfaceVariant.withValues(alpha: 0.55);
+    final theme = Theme.of(context);
+    final activeColor = theme.colorScheme.primary;
+    final inactiveColor = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65);
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(24),
-      splashColor: AppColors.primary.withValues(alpha: 0.08),
+      splashColor: activeColor.withValues(alpha: 0.08),
       highlightColor: Colors.transparent,
       child: Center(
         child: Column(

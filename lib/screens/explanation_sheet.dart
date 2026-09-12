@@ -32,12 +32,14 @@ class ExplanationSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width >= 900;
     final isModal = onClose != null;
 
     return Scaffold(
-      backgroundColor: isModal ? Colors.transparent : AppColors.background,
+      backgroundColor: isModal ? Colors.transparent : theme.scaffoldBackgroundColor,
       body: Container(
         width: double.infinity,
         height: isModal ? null : double.infinity,
@@ -49,19 +51,19 @@ class ExplanationSheet extends StatelessWidget {
             : null,
         margin: isModal && isDesktop ? const EdgeInsets.all(24) : EdgeInsets.zero,
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainer,
+          color: colorScheme.surfaceContainer,
           borderRadius: isModal
               ? (isDesktop
                   ? AppSpacing.borderRadiusXl
                   : const BorderRadius.vertical(top: Radius.circular(24)))
               : BorderRadius.zero,
-          border: isModal ? Border.all(color: AppColors.cardBorder) : null,
+          border: isModal ? Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)) : null,
           boxShadow: isModal
-              ? const [
+              ? [
                   BoxShadow(
-                    color: Colors.black54,
+                    color: Colors.black.withValues(alpha: 0.25),
                     blurRadius: 32,
-                    offset: Offset(0, -4),
+                    offset: const Offset(0, -4),
                   )
                 ]
               : null,
@@ -77,7 +79,7 @@ class ExplanationSheet extends StatelessWidget {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.outlineVariant,
+                    color: colorScheme.outlineVariant,
                     borderRadius: AppSpacing.borderRadiusFull,
                   ),
                 ),
@@ -123,7 +125,7 @@ class ExplanationSheet extends StatelessWidget {
                     IconButton(
                       onPressed: onClose,
                       icon: const Icon(Icons.close, size: 20),
-                      color: AppColors.onSurfaceVariant,
+                      color: colorScheme.onSurfaceVariant,
                     )
                   else
                     const AuthProfileButton(),
@@ -150,14 +152,14 @@ class ExplanationSheet extends StatelessWidget {
                     Text(
                       '${entry.chapter ?? "Passage Analysis"} • ${entry.author}',
                       style: AppTypography.labelCaps.copyWith(
-                        color: AppColors.primaryFixedDim,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       entry.bookTitle,
                       style: AppTypography.headlineMedium.copyWith(
-                        color: AppColors.primary,
+                        color: colorScheme.primary,
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -166,11 +168,11 @@ class ExplanationSheet extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLow,
+                        color: colorScheme.surfaceContainerLow,
                         borderRadius: AppSpacing.borderRadiusLg,
-                        border: const Border(
+                        border: Border(
                           left: BorderSide(
-                            color: AppColors.primaryContainer,
+                            color: colorScheme.primaryContainer,
                             width: 3,
                           ),
                         ),
@@ -182,7 +184,7 @@ class ExplanationSheet extends StatelessWidget {
                             'SCANNED EXCERPT',
                             style: AppTypography.labelCaps.copyWith(
                               fontSize: 10,
-                              color: AppColors.primaryFixedDim,
+                              color: colorScheme.primary,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -190,7 +192,7 @@ class ExplanationSheet extends StatelessWidget {
                             entry.content,
                             style: AppTypography.excerptItalic.copyWith(
                               fontSize: 18,
-                              color: AppColors.onSurface,
+                              color: colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -202,7 +204,7 @@ class ExplanationSheet extends StatelessWidget {
                     Text(
                       'PLAIN ENGLISH MEANING',
                       style: AppTypography.labelCaps.copyWith(
-                        color: AppColors.primaryFixedDim,
+                        color: colorScheme.primary,
                         letterSpacing: 1.5,
                       ),
                     ),
@@ -212,7 +214,7 @@ class ExplanationSheet extends StatelessWidget {
                           'This passage explores the fundamental connection between repeated thoughts and inner character.',
                       style: AppTypography.bodyAi.copyWith(
                         fontSize: 16,
-                        color: AppColors.onSurface,
+                        color: colorScheme.onSurface,
                         height: 1.6,
                       ),
                     ),
@@ -222,7 +224,7 @@ class ExplanationSheet extends StatelessWidget {
                     Text(
                       'CRITICAL ANALYSIS',
                       style: AppTypography.labelCaps.copyWith(
-                        color: AppColors.primaryFixedDim,
+                        color: colorScheme.primary,
                         letterSpacing: 1.5,
                       ),
                     ),
@@ -230,6 +232,7 @@ class ExplanationSheet extends StatelessWidget {
                     Text(
                       entry.analysis,
                       style: AppTypography.bodySans.copyWith(
+                        color: colorScheme.onSurface,
                         height: 1.6,
                       ),
                     ),
@@ -245,16 +248,16 @@ class ExplanationSheet extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceContainerLowest,
+                                color: colorScheme.surfaceContainerHigh,
                                 borderRadius: AppSpacing.borderRadiusSm,
                                 border: Border.all(
-                                    color: AppColors.outlineVariant
+                                    color: colorScheme.outlineVariant
                                         .withValues(alpha: 0.3)),
                               ),
                               child: Text(
                                 '# $tag',
                                 style: AppTypography.labelCaps.copyWith(
-                                  color: AppColors.onSurfaceVariant,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
@@ -270,8 +273,8 @@ class ExplanationSheet extends StatelessWidget {
                           child: ElevatedButton.icon(
                             onPressed: onSaveToggle,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryContainer,
-                              foregroundColor: AppColors.onPrimaryContainer,
+                              backgroundColor: colorScheme.primaryContainer,
+                              foregroundColor: colorScheme.onPrimaryContainer,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: AppSpacing.borderRadiusFull,
@@ -288,7 +291,7 @@ class ExplanationSheet extends StatelessWidget {
                                   ? 'SAVED TO LOG'
                                   : 'SAVE EXCERPT',
                               style: AppTypography.labelCaps.copyWith(
-                                color: AppColors.onPrimaryContainer,
+                                color: colorScheme.onPrimaryContainer,
                               ),
                             ),
                           ),
@@ -296,7 +299,7 @@ class ExplanationSheet extends StatelessWidget {
                         const SizedBox(width: 12),
                         Container(
                           decoration: BoxDecoration(
-                            color: AppColors.surfaceContainerHighest,
+                            color: colorScheme.surfaceContainerHighest,
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
@@ -309,7 +312,7 @@ class ExplanationSheet extends StatelessWidget {
                               );
                             },
                             icon: const Icon(Icons.share, size: 18),
-                            color: AppColors.primary,
+                            color: colorScheme.primary,
                           ),
                         ),
                       ],

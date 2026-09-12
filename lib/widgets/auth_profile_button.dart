@@ -36,9 +36,12 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
     final isGoogle = _authService.isGoogleUser(user);
     final isConfirmed = user.emailConfirmedAt != null;
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surfaceContainerLow,
+      backgroundColor: colorScheme.surfaceContainer,
       elevation: 0,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -59,7 +62,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                       width: 36,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: AppColors.outlineVariant.withValues(alpha: 0.4),
+                        color: colorScheme.outlineVariant,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -81,7 +84,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.close, size: 18, color: AppColors.outline),
+                        icon: Icon(Icons.close, size: 18, color: colorScheme.onSurfaceVariant),
                         onPressed: () => Navigator.pop(ctx),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
@@ -94,9 +97,9 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceContainer,
+                      color: colorScheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.cardBorder),
+                      border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                     ),
                     child: Row(
                       children: [
@@ -131,7 +134,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                                 style: AppTypography.headlineSmall.copyWith(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
+                                  color: colorScheme.primary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -141,7 +144,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                                 email,
                                 style: AppTypography.bodySans.copyWith(
                                   fontSize: 12.5,
-                                  color: AppColors.onSurfaceVariant.withValues(alpha: 0.8),
+                                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -160,7 +163,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                                       'Google Account Connected',
                                       style: AppTypography.labelSmall.copyWith(
                                         fontSize: 11,
-                                        color: AppColors.outline,
+                                        color: colorScheme.outline,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -175,7 +178,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                                       'Email Account',
                                       style: AppTypography.labelSmall.copyWith(
                                         fontSize: 11,
-                                        color: AppColors.outline,
+                                        color: colorScheme.outline,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -224,10 +227,10 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLowest,
+                      color: colorScheme.surfaceContainerLowest,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: AppColors.cardBorder.withValues(alpha: 0.7),
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                       ),
                     ),
                     child: Row(
@@ -252,7 +255,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                           child: Text(
                             'Cloud Library Synced',
                             style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.onSurface,
+                              color: colorScheme.onSurface,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500,
                             ),
@@ -280,9 +283,9 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainer,
+                        color: colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.cardBorder),
+                        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                       ),
                       child: Row(
                         children: [
@@ -296,16 +299,16 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                             child: Text(
                               'Profile & Reading Settings',
                               style: AppTypography.bodySans.copyWith(
-                                color: AppColors.onSurface,
+                                color: colorScheme.onSurface,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.chevron_right_rounded,
                             size: 18,
-                            color: AppColors.outline,
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -319,12 +322,12 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
                     height: 46,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
+                        foregroundColor: colorScheme.error,
                         side: BorderSide(
-                          color: AppColors.error.withValues(alpha: 0.35),
+                          color: colorScheme.error.withValues(alpha: 0.35),
                           width: 1,
                         ),
-                        backgroundColor: AppColors.error.withValues(alpha: 0.06),
+                        backgroundColor: colorScheme.error.withValues(alpha: 0.06),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -389,9 +392,10 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
 
   Widget _buildAvatarFallback(String name, {double radius = 18}) {
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceContainerHigh,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
       ),
       alignment: Alignment.center,
       child: Text(
@@ -407,6 +411,8 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return StreamBuilder<AuthState>(
       stream: _authService.authStateChanges,
       builder: (context, snapshot) {
@@ -460,7 +466,7 @@ class _AuthProfileButtonState extends State<AuthProfileButton> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLow,
+              color: colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: AppColors.accentGold.withValues(alpha: 0.35),

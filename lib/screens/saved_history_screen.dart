@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/app_spacing.dart';
 import '../models/reading_entry.dart';
@@ -84,10 +83,12 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final filtered = _filteredEntries;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Vertical Reading Line Indicator
@@ -100,12 +101,12 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
               child: Stack(
                 children: [
                   Container(
-                    color: AppColors.outlineVariant.withValues(alpha: 0.2),
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.2),
                   ),
                   FractionallySizedBox(
                     heightFactor: _scrollProgress,
                     child: Container(
-                      color: AppColors.primary,
+                      color: colorScheme.primary,
                     ),
                   ),
                 ],
@@ -134,7 +135,7 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                               child: Text(
                                 'Unstuck',
                                 style: AppTypography.displayLarge.copyWith(
-                                  color: AppColors.primary,
+                                  color: colorScheme.primary,
                                 ),
                               ),
                             ),
@@ -144,12 +145,11 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                         ],
                       ),
 
-
                       const SizedBox(height: 8),
                       Text(
                         'Saved Scans & History',
                         style: AppTypography.headlineMedium.copyWith(
-                          color: AppColors.onSurfaceVariant,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -163,21 +163,25 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                           });
                         },
                         style: AppTypography.bodySans.copyWith(
-                          color: AppColors.onSurface,
+                          color: colorScheme.onSurface,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Search title, quote, vocabulary...',
                           hintStyle: AppTypography.labelSmall.copyWith(
-                            color: AppColors.onSurfaceVariant,
+                            color: colorScheme.onSurfaceVariant,
                           ),
-                          prefixIcon: const Icon(
+                          prefixIcon: Icon(
                             Icons.search,
-                            color: AppColors.onSurfaceVariant,
+                            color: colorScheme.onSurfaceVariant,
                             size: 20,
                           ),
                           suffixIcon: _searchQuery.isNotEmpty
                               ? IconButton(
-                                  icon: const Icon(Icons.clear, size: 18),
+                                  icon: Icon(
+                                    Icons.clear,
+                                    size: 18,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                                   onPressed: () {
                                     _searchController.clear();
                                     setState(() {
@@ -187,25 +191,29 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                                 )
                               : null,
                           filled: true,
-                          fillColor: AppColors.surfaceContainer,
+                          fillColor: colorScheme.surfaceContainer,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 12,
                           ),
                           border: OutlineInputBorder(
                             borderRadius: AppSpacing.borderRadiusLg,
-                            borderSide:
-                                const BorderSide(color: AppColors.cardBorder),
+                            borderSide: BorderSide(
+                              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: AppSpacing.borderRadiusLg,
-                            borderSide:
-                                const BorderSide(color: AppColors.cardBorder),
+                            borderSide: BorderSide(
+                              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: AppSpacing.borderRadiusLg,
-                            borderSide:
-                                const BorderSide(color: AppColors.primary),
+                            borderSide: BorderSide(
+                              color: colorScheme.primary,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
@@ -229,12 +237,12 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                                         });
                                       }
                                     },
-                                    selectedColor: AppColors.primaryContainer,
-                                    backgroundColor: AppColors.surfaceContainer,
+                                    selectedColor: colorScheme.primaryContainer,
+                                    backgroundColor: colorScheme.surfaceContainer,
                                     labelStyle: AppTypography.labelSmall.copyWith(
                                       color: _selectedCategory == category
-                                          ? AppColors.onPrimaryContainer
-                                          : AppColors.onSurfaceVariant,
+                                          ? colorScheme.onPrimaryContainer
+                                          : colorScheme.onSurfaceVariant,
                                       fontWeight: _selectedCategory == category
                                           ? FontWeight.w600
                                           : FontWeight.w400,
@@ -243,8 +251,8 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                                       borderRadius: AppSpacing.borderRadiusFull,
                                       side: BorderSide(
                                         color: _selectedCategory == category
-                                            ? AppColors.primaryContainer
-                                            : AppColors.cardBorder,
+                                            ? colorScheme.primaryContainer
+                                            : colorScheme.outlineVariant.withValues(alpha: 0.5),
                                       ),
                                     ),
                                   ),
@@ -254,7 +262,7 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      const Divider(),
+                      Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
                     ],
                   ),
                 ),
@@ -273,12 +281,14 @@ class _SavedHistoryScreenState extends State<SavedHistoryScreen> {
                               Icon(
                                 Icons.bookmark_outline,
                                 size: 48,
-                                color: AppColors.outlineVariant,
+                                color: colorScheme.outlineVariant,
                               ),
                               const SizedBox(height: 12),
                               Text(
                                 'No entries found matching filters',
-                                style: AppTypography.bodySans,
+                                style: AppTypography.bodySans.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -327,12 +337,16 @@ class _EntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
+        color: colorScheme.surfaceContainer,
         borderRadius: AppSpacing.borderRadiusLg,
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -342,7 +356,9 @@ class _EntryCard extends StatelessWidget {
             children: [
               Text(
                 entry.date,
-                style: AppTypography.labelCaps,
+                style: AppTypography.labelCaps.copyWith(
+                  color: colorScheme.outline,
+                ),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -350,7 +366,7 @@ class _EntryCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerHighest,
+                    color: colorScheme.surfaceContainerHighest,
                     borderRadius: AppSpacing.borderRadiusFull,
                   ),
                   child: Text(
@@ -358,7 +374,7 @@ class _EntryCard extends StatelessWidget {
                     style: AppTypography.headlineSmall.copyWith(
                       fontSize: 13,
                       fontStyle: FontStyle.italic,
-                      color: AppColors.primary,
+                      color: colorScheme.primary,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -374,7 +390,7 @@ class _EntryCard extends StatelessWidget {
             Text(
               entry.word ?? '',
               style: AppTypography.headlineSmall.copyWith(
-                color: AppColors.primary,
+                color: colorScheme.primary,
                 fontSize: 26,
               ),
             ),
@@ -384,7 +400,7 @@ class _EntryCard extends StatelessWidget {
                 entry.phonetic!,
                 style: AppTypography.labelMedium.copyWith(
                   fontStyle: FontStyle.italic,
-                  color: AppColors.onSurfaceVariant,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -392,7 +408,7 @@ class _EntryCard extends StatelessWidget {
             Text(
               entry.content,
               style: AppTypography.excerptItalic.copyWith(
-                color: AppColors.onSurface,
+                color: colorScheme.onSurface,
               ),
             ),
           ],
@@ -400,10 +416,10 @@ class _EntryCard extends StatelessWidget {
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.only(left: 12),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(
                 left: BorderSide(
-                  color: AppColors.primaryContainer,
+                  color: colorScheme.primary,
                   width: 2,
                 ),
               ),
@@ -416,7 +432,7 @@ class _EntryCard extends StatelessWidget {
                       ? 'DEFINITION'
                       : 'ANALYSIS',
                   style: AppTypography.labelCaps.copyWith(
-                    color: AppColors.primaryFixedDim,
+                    color: colorScheme.primary,
                     letterSpacing: 1.5,
                   ),
                 ),
@@ -425,7 +441,9 @@ class _EntryCard extends StatelessWidget {
                   entry.type == EntryType.vocabulary
                       ? entry.content
                       : entry.analysis,
-                  style: AppTypography.bodySans,
+                  style: AppTypography.bodySans.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
                 ),
               ],
             ),
@@ -445,14 +463,14 @@ class _EntryCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.surfaceContainerLowest,
+                              color: colorScheme.surfaceContainerLowest,
                               borderRadius: AppSpacing.borderRadiusSm,
                             ),
                             child: Text(
                               tag.toUpperCase(),
                               style: AppTypography.labelCaps.copyWith(
                                 fontSize: 10,
-                                color: AppColors.onSurfaceVariant,
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ))
@@ -465,8 +483,8 @@ class _EntryCard extends StatelessWidget {
                   entry.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
                   size: 20,
                   color: entry.isBookmarked
-                      ? AppColors.primary
-                      : AppColors.onSurfaceVariant,
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
                 ),
               ),
             ],

@@ -12,8 +12,11 @@ class DiscoverScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: CustomScrollView(
         slivers: [
           SliverFillRemaining(
@@ -52,7 +55,7 @@ class DiscoverScreen extends StatelessWidget {
                     Text(
                       'Discover',
                       style: AppTypography.displayLarge.copyWith(
-                        color: AppColors.primary,
+                        color: colorScheme.primary,
                         fontSize: 36,
                       ),
                       textAlign: TextAlign.center,
@@ -62,7 +65,7 @@ class DiscoverScreen extends StatelessWidget {
                     Text(
                       'A feed of heart-touching quotes\nshared by readers like you.',
                       style: AppTypography.headlineMedium.copyWith(
-                        color: AppColors.onSurfaceVariant,
+                        color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w400,
                         height: 1.5,
                       ),
@@ -71,13 +74,13 @@ class DiscoverScreen extends StatelessWidget {
                     const SizedBox(height: 32),
 
                     // Preview cards (decorative)
-                    _PreviewQuoteCard(
+                    const _PreviewQuoteCard(
                       quote: '"The soul becomes dyed with the color of its thoughts."',
                       book: 'Meditations',
                       author: 'Marcus Aurelius',
                     ),
                     const SizedBox(height: 12),
-                    _PreviewQuoteCard(
+                    const _PreviewQuoteCard(
                       quote: '"A woman must have money and a room of her own if she is to write fiction."',
                       book: 'A Room of One\'s Own',
                       author: 'Virginia Woolf',
@@ -88,9 +91,9 @@ class DiscoverScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainer,
+                        color: colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: AppColors.cardBorder),
+                        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -107,7 +110,7 @@ class DiscoverScreen extends StatelessWidget {
                           Text(
                             'Coming soon — stay tuned',
                             style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.onSurfaceVariant,
+                              color: colorScheme.onSurfaceVariant,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                             ),
@@ -139,15 +142,18 @@ class _PreviewQuoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Opacity(
-      opacity: 0.45,
+      opacity: 0.7,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLow,
+          color: colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,7 +161,7 @@ class _PreviewQuoteCard extends StatelessWidget {
             Text(
               quote,
               style: AppTypography.excerptItalic.copyWith(
-                color: AppColors.onSurface,
+                color: colorScheme.onSurface,
                 fontSize: 14,
                 height: 1.55,
               ),
@@ -164,7 +170,7 @@ class _PreviewQuoteCard extends StatelessWidget {
             Text(
               '$book · $author',
               style: AppTypography.labelCaps.copyWith(
-                color: AppColors.primaryFixedDim,
+                color: colorScheme.primary,
                 fontSize: 10,
               ),
             ),

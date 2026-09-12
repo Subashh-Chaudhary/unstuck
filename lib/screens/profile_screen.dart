@@ -148,9 +148,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await _authService.sendPasswordResetEmail(email);
       if (!mounted) return;
+      final cs = Theme.of(context).colorScheme;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.surfaceContainerHigh,
+          backgroundColor: cs.surfaceContainerHigh,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           content: Row(
@@ -162,7 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'Password reset email sent to $email. Check your inbox.',
                   style: AppTypography.bodySans.copyWith(
                     fontSize: 13,
-                    color: AppColors.primary,
+                    color: cs.primary,
                   ),
                 ),
               ),
@@ -172,10 +173,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      final cs = Theme.of(context).colorScheme;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.surfaceContainerHigh,
-          content: Text('Failed to send reset email: $e'),
+          backgroundColor: cs.surfaceContainerHigh,
+          content: Text(
+            'Failed to send reset email: $e',
+            style: TextStyle(color: cs.onSurface),
+          ),
         ),
       );
     } finally {
@@ -256,9 +261,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildAvatarFallback(String name, double fontSize) {
     final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : 'U';
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceContainerHigh,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
       ),
       alignment: Alignment.center,
       child: Text(
@@ -383,7 +389,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         'Google Account Connected',
                                         style: AppTypography.labelSmall.copyWith(
                                           fontSize: 11,
-                                          color: AppColors.outline,
+                                          color: theme.colorScheme.outline,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -398,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         'Email Account',
                                         style: AppTypography.labelSmall.copyWith(
                                           fontSize: 11,
-                                          color: AppColors.outline,
+                                          color: theme.colorScheme.outline,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -818,10 +824,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           child: CircularProgressIndicator(strokeWidth: 2),
                                         )
                                       else
-                                        const Icon(
+                                        Icon(
                                           Icons.chevron_right_rounded,
                                           size: 20,
-                                          color: AppColors.outline,
+                                          color: theme.colorScheme.outline,
                                         ),
                                     ],
                                   ),

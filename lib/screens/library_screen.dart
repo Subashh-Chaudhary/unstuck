@@ -126,10 +126,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final filtered = _filtered;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Scroll progress line
@@ -139,10 +141,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
               width: 2,
               child: Stack(
                 children: [
-                  Container(color: AppColors.outlineVariant.withValues(alpha: 0.2)),
+                  Container(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
                   FractionallySizedBox(
                     heightFactor: _scrollProgress,
-                    child: Container(color: AppColors.primary),
+                    child: Container(color: colorScheme.primary),
                   ),
                 ],
               ),
@@ -167,7 +169,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               child: Text(
                                 'Library',
                                 style: AppTypography.displayLarge.copyWith(
-                                  color: AppColors.primary,
+                                  color: colorScheme.primary,
                                 ),
                               ),
                             ),
@@ -175,7 +177,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           const SizedBox(width: 12),
                           IconButton(
                             icon: const Icon(Icons.refresh_rounded, size: 20),
-                            color: AppColors.onSurfaceVariant,
+                            color: colorScheme.onSurfaceVariant,
                             onPressed: () => _loadEntries(refresh: true),
                           ),
                           const AuthProfileButton(),
@@ -185,7 +187,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       Text(
                         'Your saved scans & reading insights',
                         style: AppTypography.bodySans.copyWith(
-                          color: AppColors.onSurfaceVariant,
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -194,11 +196,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       TextField(
                         controller: _searchController,
                         onChanged: _onSearchChanged,
-                        style: AppTypography.bodySans.copyWith(color: AppColors.onSurface),
+                        style: AppTypography.bodySans.copyWith(color: colorScheme.onSurface),
                         decoration: InputDecoration(
                           hintText: 'Search title, quote, vocabulary...',
-                          hintStyle: AppTypography.labelSmall.copyWith(color: AppColors.onSurfaceVariant),
-                          prefixIcon: const Icon(Icons.search, color: AppColors.onSurfaceVariant, size: 20),
+                          hintStyle: AppTypography.labelSmall.copyWith(color: colorScheme.onSurfaceVariant),
+                          prefixIcon: Icon(Icons.search, color: colorScheme.onSurfaceVariant, size: 20),
                           suffixIcon: _searchQuery.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear, size: 18),
@@ -209,11 +211,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 )
                               : null,
                           filled: true,
-                          fillColor: AppColors.surfaceContainer,
+                          fillColor: colorScheme.surfaceContainer,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: AppSpacing.borderRadiusLg, borderSide: const BorderSide(color: AppColors.cardBorder)),
-                          enabledBorder: OutlineInputBorder(borderRadius: AppSpacing.borderRadiusLg, borderSide: const BorderSide(color: AppColors.cardBorder)),
-                          focusedBorder: OutlineInputBorder(borderRadius: AppSpacing.borderRadiusLg, borderSide: const BorderSide(color: AppColors.primary)),
+                          border: OutlineInputBorder(borderRadius: AppSpacing.borderRadiusLg, borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5))),
+                          enabledBorder: OutlineInputBorder(borderRadius: AppSpacing.borderRadiusLg, borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5))),
+                          focusedBorder: OutlineInputBorder(borderRadius: AppSpacing.borderRadiusLg, borderSide: BorderSide(color: colorScheme.primary)),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -225,7 +227,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         countFor: _countFor,
                       ),
                       const SizedBox(height: 18),
-                      const Divider(),
+                      Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
                     ],
                   ),
                 ),
@@ -233,8 +235,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
               // State: loading first page
               if (_isLoading && _entries.isEmpty)
-                const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator(color: colorScheme.primary)),
                 )
 
               // State: error
@@ -244,9 +246,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.wifi_off_rounded, size: 40, color: AppColors.outlineVariant),
+                        Icon(Icons.wifi_off_rounded, size: 40, color: colorScheme.outlineVariant),
                         const SizedBox(height: 12),
-                        Text('Could not load entries', style: AppTypography.bodySans),
+                        Text('Could not load entries', style: AppTypography.bodySans.copyWith(color: colorScheme.onSurface)),
                         const SizedBox(height: 12),
                         TextButton(onPressed: () => _loadEntries(refresh: true), child: const Text('Retry')),
                       ],
@@ -261,16 +263,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.bookmark_border_rounded, size: 48, color: AppColors.outlineVariant),
+                        Icon(Icons.bookmark_border_rounded, size: 48, color: colorScheme.outlineVariant),
                         const SizedBox(height: 16),
                         Text(
                           _searchQuery.isNotEmpty ? 'No results found' : 'No entries yet',
-                          style: AppTypography.headlineSmall.copyWith(color: AppColors.onSurfaceVariant),
+                          style: AppTypography.headlineSmall.copyWith(color: colorScheme.onSurface),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           _searchQuery.isNotEmpty ? 'Try a different search term' : 'Scan a passage to get started',
-                          style: AppTypography.bodySans.copyWith(color: AppColors.onSurfaceVariant),
+                          style: AppTypography.bodySans.copyWith(color: colorScheme.onSurfaceVariant),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -287,9 +289,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       (context, i) {
                         if (i == filtered.length) {
                           return _isLoading
-                              ? const Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                              ? Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Center(child: CircularProgressIndicator(color: colorScheme.primary)),
                                 )
                               : const SizedBox(height: 24);
                         }
@@ -327,13 +329,16 @@ class _LibraryEntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isQuickScan = entry.bookTitle == 'Quick Scan';
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
+        color: colorScheme.surfaceContainer,
         borderRadius: AppSpacing.borderRadiusLg,
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,15 +346,18 @@ class _LibraryEntryCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(entry.date, style: AppTypography.labelCaps),
+              Text(
+                entry.date,
+                style: AppTypography.labelCaps.copyWith(color: colorScheme.onSurfaceVariant),
+              ),
               const SizedBox(width: 8),
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: isQuickScan
-                        ? AppColors.surfaceContainerHighest
-                        : AppColors.primaryContainer.withValues(alpha: 0.4),
+                        ? colorScheme.surfaceContainerHighest
+                        : colorScheme.primaryContainer.withValues(alpha: 0.5),
                     borderRadius: AppSpacing.borderRadiusFull,
                   ),
                   child: Row(
@@ -358,7 +366,7 @@ class _LibraryEntryCard extends StatelessWidget {
                       Icon(
                         isQuickScan ? Icons.bolt_rounded : Icons.menu_book_rounded,
                         size: 11,
-                        color: isQuickScan ? AppColors.onSurfaceVariant : AppColors.primary,
+                        color: isQuickScan ? colorScheme.onSurfaceVariant : colorScheme.primary,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -367,7 +375,7 @@ class _LibraryEntryCard extends StatelessWidget {
                           style: AppTypography.headlineSmall.copyWith(
                             fontSize: 12,
                             fontStyle: FontStyle.italic,
-                            color: isQuickScan ? AppColors.onSurfaceVariant : AppColors.primary,
+                            color: isQuickScan ? colorScheme.onSurfaceVariant : colorScheme.primary,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -381,33 +389,39 @@ class _LibraryEntryCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           if (entry.type == EntryType.vocabulary) ...[
-            Text(entry.word ?? '', style: AppTypography.headlineSmall.copyWith(color: AppColors.primary, fontSize: 24)),
+            Text(
+              entry.word ?? '',
+              style: AppTypography.headlineSmall.copyWith(color: colorScheme.primary, fontSize: 24),
+            ),
             if (entry.phonetic != null)
-              Text(entry.phonetic!, style: AppTypography.labelMedium.copyWith(fontStyle: FontStyle.italic, color: AppColors.onSurfaceVariant)),
+              Text(
+                entry.phonetic!,
+                style: AppTypography.labelMedium.copyWith(fontStyle: FontStyle.italic, color: colorScheme.onSurfaceVariant),
+              ),
           ] else
             Text(
               entry.content,
-              style: AppTypography.excerptItalic.copyWith(color: AppColors.onSurface),
+              style: AppTypography.excerptItalic.copyWith(color: colorScheme.onSurface),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.only(left: 12),
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: AppColors.primaryContainer, width: 2)),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: colorScheme.primaryContainer, width: 2)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   entry.type == EntryType.vocabulary ? 'DEFINITION' : 'ANALYSIS',
-                  style: AppTypography.labelCaps.copyWith(color: AppColors.primaryFixedDim, letterSpacing: 1.5),
+                  style: AppTypography.labelCaps.copyWith(color: colorScheme.primary, letterSpacing: 1.5),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   entry.type == EntryType.vocabulary ? entry.content : entry.analysis,
-                  style: AppTypography.bodySans,
+                  style: AppTypography.bodySans.copyWith(color: colorScheme.onSurface),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -424,10 +438,13 @@ class _LibraryEntryCard extends StatelessWidget {
                   children: entry.tags.take(3).map((tag) => Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLowest,
+                      color: colorScheme.surfaceContainerHigh,
                       borderRadius: AppSpacing.borderRadiusSm,
                     ),
-                    child: Text(tag.toUpperCase(), style: AppTypography.labelCaps.copyWith(fontSize: 10, color: AppColors.onSurfaceVariant)),
+                    child: Text(
+                      tag.toUpperCase(),
+                      style: AppTypography.labelCaps.copyWith(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                    ),
                   )).toList(),
                 ),
               ),
@@ -436,7 +453,7 @@ class _LibraryEntryCard extends StatelessWidget {
                 icon: Icon(
                   entry.isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border,
                   size: 20,
-                  color: entry.isBookmarked ? AppColors.primary : AppColors.onSurfaceVariant,
+                  color: entry.isBookmarked ? AppColors.accentGold : colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -469,6 +486,9 @@ class _CategoryFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -476,10 +496,10 @@ class _CategoryFilterBar extends StatelessWidget {
         height: 42,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: const Color(0xFF19181B),
+          color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(21),
           border: Border.all(
-            color: AppColors.cardBorder,
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
             width: 1.0,
           ),
         ),
@@ -500,13 +520,13 @@ class _CategoryFilterBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? AppColors.primaryContainer
+                        ? colorScheme.primaryContainer
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
@@ -520,8 +540,8 @@ class _CategoryFilterBar extends StatelessWidget {
                         cat.icon,
                         size: 14,
                         color: isSelected
-                            ? AppColors.onPrimaryContainer
-                            : AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                            ? colorScheme.onPrimaryContainer
+                            : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -530,8 +550,8 @@ class _CategoryFilterBar extends StatelessWidget {
                           fontSize: 12.5,
                           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                           color: isSelected
-                              ? AppColors.onPrimaryContainer
-                              : AppColors.onSurfaceVariant,
+                              ? colorScheme.onPrimaryContainer
+                              : colorScheme.onSurfaceVariant,
                         ),
                       ),
                       if (count > 0) ...[
@@ -540,8 +560,8 @@ class _CategoryFilterBar extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.onPrimaryContainer.withValues(alpha: 0.15)
-                                : AppColors.surfaceContainerHigh,
+                                ? colorScheme.onPrimaryContainer.withValues(alpha: 0.15)
+                                : colorScheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -550,8 +570,8 @@ class _CategoryFilterBar extends StatelessWidget {
                               fontSize: 10,
                               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                               color: isSelected
-                                  ? AppColors.onPrimaryContainer
-                                  : AppColors.onSurfaceVariant.withValues(alpha: 0.7),
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                             ),
                           ),
                         ),
