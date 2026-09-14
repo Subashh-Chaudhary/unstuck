@@ -15,7 +15,7 @@ void main() {
       connectivityService = ConnectivityService();
     });
 
-    testWidgets('OfflineScreen renders editorial title, kicker, tips, and buttons',
+    testWidgets('OfflineScreen renders editorial title, kicker, and buttons',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -27,12 +27,11 @@ void main() {
       // Verify header and kicker
       expect(find.text('CONNECTION STATUS'), findsOneWidget);
       expect(find.text('No Internet Connection'), findsOneWidget);
-
-      // Verify instruction card
-      expect(find.text('PLEASE CONNECT TO THE INTERNET'), findsOneWidget);
-      expect(find.text('Check Wi-Fi or Mobile Data'), findsOneWidget);
-      expect(find.text('Toggle Airplane Mode'), findsOneWidget);
-      expect(find.text('Verify Router Connection'), findsOneWidget);
+      expect(
+        find.text(
+            'Please connect to the internet to analyze passages with AI and sync your reading library.'),
+        findsOneWidget,
+      );
 
       // Verify action buttons
       expect(find.text('Retry Connection'), findsOneWidget);

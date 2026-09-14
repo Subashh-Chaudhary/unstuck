@@ -17,6 +17,8 @@ import 'theme/app_theme.dart';
 import 'widgets/connectivity_banner.dart';
 import 'widgets/responsive_navigation.dart';
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -48,6 +50,7 @@ class UnstuckApp extends StatelessWidget {
       valueListenable: ThemeService().themeModeNotifier,
       builder: (context, themeMode, _) {
         return MaterialApp(
+          navigatorKey: rootNavigatorKey,
           title: 'Unstuck - AI Reading Companion',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
@@ -55,6 +58,7 @@ class UnstuckApp extends StatelessWidget {
           themeMode: themeMode,
           builder: (context, child) {
             return ConnectivityBanner(
+              navigatorKey: rootNavigatorKey,
               child: child ?? const SizedBox.shrink(),
             );
           },

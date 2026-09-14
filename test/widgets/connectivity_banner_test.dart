@@ -29,7 +29,7 @@ void main() {
       expect(find.text('Main Content'), findsOneWidget);
     });
 
-    testWidgets('Displays banner when offline status is emitted',
+    testWidgets('Displays clean top banner when offline status is emitted',
         (WidgetTester tester) async {
       service.isConnectedNotifier.value = true;
 
@@ -49,10 +49,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(
-        find.text('Offline · Please connect to the internet'),
+        find.text('No internet connection · Please connect to the internet'),
         findsOneWidget,
       );
-      expect(find.text('Details'), findsOneWidget);
     });
   });
 }

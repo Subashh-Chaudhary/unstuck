@@ -4,18 +4,10 @@ import '../services/connectivity_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// A boutique, editorial screen displayed when the device has lost internet connectivity.
-///
-/// Features animated breathing halo icon, actionable troubleshooting steps,
-/// live reconnection testing, and optional offline fallback navigation.
+/// A simple, elegant offline screen for Unstuck.
 class OfflineScreen extends StatefulWidget {
-  /// Callback invoked when the user successfully reconnects and connection is confirmed.
   final VoidCallback? onReconnected;
-
-  /// Whether the user can dismiss this screen to browse cached/offline content.
   final bool canContinueOffline;
-
-  /// Optional custom message to display in the subtitle.
   final String? customMessage;
 
   const OfflineScreen({
@@ -42,7 +34,7 @@ class OfflineScreen extends StatefulWidget {
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
-        transitionDuration: const Duration(milliseconds: 300),
+        transitionDuration: const Duration(milliseconds: 250),
       ),
     );
   }
@@ -51,12 +43,8 @@ class OfflineScreen extends StatefulWidget {
   State<OfflineScreen> createState() => _OfflineScreenState();
 }
 
-class _OfflineScreenState extends State<OfflineScreen>
-    with SingleTickerProviderStateMixin {
+class _OfflineScreenState extends State<OfflineScreen> {
   final ConnectivityService _connectivityService = ConnectivityService();
-
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
 
   StreamSubscription<bool>? _connectivitySub;
   bool _isChecking = false;
@@ -67,19 +55,6 @@ class _OfflineScreenState extends State<OfflineScreen>
   void initState() {
     super.initState();
 
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 0.94, end: 1.06).animate(
-      CurvedAnimation(
-        parent: _pulseController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    // Auto-listen to connectivity restoration
     _connectivitySub =
         _connectivityService.onConnectivityChanged.listen((isConnected) {
       if (isConnected && mounted) {
@@ -90,7 +65,6 @@ class _OfflineScreenState extends State<OfflineScreen>
 
   @override
   void dispose() {
-    _pulseController.dispose();
     _connectivitySub?.cancel();
     super.dispose();
   }
@@ -103,7 +77,6 @@ class _OfflineScreenState extends State<OfflineScreen>
 
     widget.onReconnected?.call();
 
-    // Give the user a brief visual feedback before dismissing
     Future.delayed(const Duration(milliseconds: 600), () {
       if (mounted && Navigator.of(context).canPop()) {
         Navigator.of(context).pop(true);
@@ -152,65 +125,68 @@ class _OfflineScreenState extends State<OfflineScreen>
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: widget.canContinueOffline
+            ? IconButton(
+                icon: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 20,
+                  color: colorScheme.onSurface,
+                ),
+                onPressed: _handleContinueOffline,
+              )
+            : null,
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 380),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const SizedBox(height: 12),
-
-                  // 1. Animated Breathing Halo with Offline Icon
-                  AnimatedBuilder(
-                    animation: _pulseAnimation,
-                    builder: (context, child) {
-                      return Transform.scale(
-                        scale: _pulseAnimation.value,
-                        child: child,
-                      );
-                    },
-                    child: Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLow,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.accentGold.withValues(alpha: 0.28),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.accentGold.withValues(alpha: 0.14),
-                            blurRadius: 36,
-                            spreadRadius: 4,
-                          ),
-                        ],
+                  // Elegant Icon Halo
+                  Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLow,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.accentGold.withValues(alpha: 0.35),
+                        width: 1.5,
                       ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.wifi_off_rounded,
-                          size: 44,
-                          color: AppColors.accentGold,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.accentGold.withValues(alpha: 0.12),
+                          blurRadius: 24,
+                          spreadRadius: 2,
                         ),
+                      ],
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.wifi_off_rounded,
+                        size: 40,
+                        color: AppColors.accentGold,
                       ),
                     ),
                   ),
 
                   const SizedBox(height: 24),
 
-                  // 2. Kicker Badge
+                  // Kicker
                   Text(
                     'CONNECTION STATUS',
                     style: AppTypography.labelCaps.copyWith(
                       color: AppColors.accentGold,
                       fontSize: 11,
-                      letterSpacing: 2.2,
+                      letterSpacing: 2.0,
                       fontWeight: FontWeight.w700,
                     ),
                     textAlign: TextAlign.center,
@@ -218,13 +194,12 @@ class _OfflineScreenState extends State<OfflineScreen>
 
                   const SizedBox(height: 8),
 
-                  // 3. Editorial Stately Title
+                  // Title
                   Text(
                     'No Internet Connection',
                     style: AppTypography.headlineMedium.copyWith(
                       color: colorScheme.onSurface,
-                      fontSize: 28,
-                      letterSpacing: 0.5,
+                      fontSize: 26,
                       fontWeight: FontWeight.w700,
                     ),
                     textAlign: TextAlign.center,
@@ -232,21 +207,21 @@ class _OfflineScreenState extends State<OfflineScreen>
 
                   const SizedBox(height: 10),
 
-                  // 4. Subtitle Message
+                  // Subtitle
                   Text(
                     widget.customMessage ??
-                        'Unstuck requires an internet connection to analyze passages with AI, sync your reading bookshelf, and retrieve saved entries.',
+                        'Please connect to the internet to analyze passages with AI and sync your reading library.',
                     style: AppTypography.bodySans.copyWith(
                       color: colorScheme.onSurfaceVariant,
-                      fontSize: 14.5,
-                      height: 1.5,
+                      fontSize: 14,
+                      height: 1.45,
                     ),
                     textAlign: TextAlign.center,
                   ),
 
                   const SizedBox(height: 24),
 
-                  // 5. Status Feedback Banner (if user retried)
+                  // Status Message Banner (if user retried)
                   if (_statusMessage != null) ...[
                     Container(
                       width: double.infinity,
@@ -256,7 +231,7 @@ class _OfflineScreenState extends State<OfflineScreen>
                         color: _isStatusSuccess
                             ? const Color(0xFF4CAF50).withValues(alpha: 0.14)
                             : AppColors.error.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: _isStatusSuccess
                               ? const Color(0xFF4CAF50).withValues(alpha: 0.35)
@@ -294,70 +269,7 @@ class _OfflineScreenState extends State<OfflineScreen>
                     const SizedBox(height: 20),
                   ],
 
-                  // 6. Actionable Troubleshooting Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark
-                            ? AppColors.cardBorder
-                            : colorScheme.outlineVariant.withValues(alpha: 0.6),
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.bolt_rounded,
-                              size: 16,
-                              color: AppColors.accentGold,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'PLEASE CONNECT TO THE INTERNET',
-                              style: AppTypography.labelCaps.copyWith(
-                                color: colorScheme.onSurface,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        _buildTipItem(
-                          icon: Icons.wifi_rounded,
-                          title: 'Check Wi-Fi or Mobile Data',
-                          desc: 'Ensure your device has an active network signal.',
-                          colorScheme: colorScheme,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildTipItem(
-                          icon: Icons.airplanemode_active_rounded,
-                          title: 'Toggle Airplane Mode',
-                          desc: 'Turn on Airplane Mode for a few seconds, then turn it off.',
-                          colorScheme: colorScheme,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildTipItem(
-                          icon: Icons.router_rounded,
-                          title: 'Verify Router Connection',
-                          desc: 'Restart your Wi-Fi router or reconnect to your hotspot.',
-                          colorScheme: colorScheme,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  // 7. Retry Connection Primary Action Button
+                  // Primary Retry Button
                   SizedBox(
                     width: double.infinity,
                     height: 50,
@@ -402,7 +314,7 @@ class _OfflineScreenState extends State<OfflineScreen>
                     ),
                   ),
 
-                  // 8. Continue Offline Secondary Button (if allowed)
+                  // Secondary Button
                   if (widget.canContinueOffline) ...[
                     const SizedBox(height: 12),
                     SizedBox(
@@ -412,7 +324,8 @@ class _OfflineScreenState extends State<OfflineScreen>
                         onPressed: _handleContinueOffline,
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(
-                            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                            color: colorScheme.outlineVariant
+                                .withValues(alpha: 0.6),
                             width: 1,
                           ),
                           shape: RoundedRectangleBorder(
@@ -430,67 +343,12 @@ class _OfflineScreenState extends State<OfflineScreen>
                       ),
                     ),
                   ],
-
-                  const SizedBox(height: 12),
                 ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildTipItem({
-    required IconData icon,
-    required String title,
-    required String desc,
-    required ColorScheme colorScheme,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: AppColors.accentGold.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: Icon(
-              icon,
-              size: 16,
-              color: AppColors.accentGold,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTypography.labelSmall.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: AppTypography.labelSmall.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  height: 1.35,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

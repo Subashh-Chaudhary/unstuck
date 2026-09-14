@@ -445,16 +445,34 @@ class AuthService {
     return 'Reader';
   }
 
-  /// Signs the user out from both Google and Supabase
+  /// Signs the user out from both Google and Supabase.
+  /// Gracefully handles offline scenarios and server timeouts.
   Future<void> signOut() async {
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
         serverClientId: ApiConfig.googleWebClientId,
       );
-      await googleSignIn.signOut();
+      await googleSignIn.signOut().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => null,
+      );
     } catch (e) {
-      debugPrint('Google Sign-Out warning: $e');
+      debugPrint('Google Sign-Out notice: $e');
     }
-    await _supabase?.auth.signOut();
+
+    try {
+      await _supabase?.auth.signOut().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () async {
+          debugPrint('Supabase sign-out timeout, falling back to local');
+          await _supabase?.auth.signOut(scope: SignOutScope.local);
+        },
+      );
+    } catch (e) {
+      debugPrint('Supabase sign-out network error (falling back to local): $e');
+      try {
+        await _supabase?.auth.signOut(scope: SignOutScope.local);
+      } catch (_) {}
+    }
   }
 }

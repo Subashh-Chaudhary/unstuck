@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../screens/offline_screen.dart';
 import '../services/connectivity_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
-/// A sleek, non-intrusive connectivity banner that automatically slides down
-/// from the top of the viewport whenever internet connection is lost.
+/// A simple, elegant connectivity banner that informs the user when offline.
 class ConnectivityBanner extends StatefulWidget {
   final Widget child;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   const ConnectivityBanner({
     super.key,
     required this.child,
+    this.navigatorKey,
   });
 
   @override
@@ -25,7 +25,6 @@ class _ConnectivityBannerState extends State<ConnectivityBanner>
   late AnimationController _animController;
   late Animation<Offset> _slideAnimation;
 
-  StreamSubscription<bool>? _sub;
   bool _isOffline = false;
   bool _justRestored = false;
   Timer? _restoredTimer;
@@ -36,11 +35,11 @@ class _ConnectivityBannerState extends State<ConnectivityBanner>
 
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 300),
     );
 
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, -1),
+      begin: const Offset(0, -1.0),
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _animController,
@@ -95,16 +94,8 @@ class _ConnectivityBannerState extends State<ConnectivityBanner>
   void dispose() {
     _connectivity.isConnectedNotifier.removeListener(_onNotifierChange);
     _restoredTimer?.cancel();
-    _sub?.cancel();
     _animController.dispose();
     super.dispose();
-  }
-
-  void _openOfflineScreen() {
-    OfflineScreen.push(
-      context,
-      canContinueOffline: true,
-    );
   }
 
   @override
@@ -117,7 +108,7 @@ class _ConnectivityBannerState extends State<ConnectivityBanner>
       children: [
         widget.child,
 
-        // Animated Top Banner
+        // Simple and Elegant Top Banner
         Positioned(
           top: 0,
           left: 0,
@@ -131,83 +122,60 @@ class _ConnectivityBannerState extends State<ConnectivityBanner>
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: InkWell(
-                    onTap: _isOffline ? _openOfflineScreen : null,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _justRestored
+                          ? (isDark
+                              ? const Color(0xFF1B2E1E)
+                              : const Color(0xFFE8F5E9))
+                          : (isDark
+                              ? const Color(0xFF201B14)
+                              : const Color(0xFFFFF8E1)),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
                         color: _justRestored
-                            ? (isDark
-                                ? const Color(0xFF1B2E1E)
-                                : const Color(0xFFE8F5E9))
-                            : (isDark
-                                ? const Color(0xFF231E18)
-                                : const Color(0xFFFFF3E0)),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
+                            ? const Color(0xFF4CAF50).withValues(alpha: 0.6)
+                            : AppColors.accentGold.withValues(alpha: 0.6),
+                        width: 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
+                        )
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _justRestored
+                              ? Icons.wifi_rounded
+                              : Icons.wifi_off_rounded,
+                          size: 17,
                           color: _justRestored
-                              ? const Color(0xFF4CAF50).withValues(alpha: 0.5)
-                              : AppColors.accentGold.withValues(alpha: 0.5),
-                          width: 1.2,
+                              ? const Color(0xFF4CAF50)
+                              : AppColors.accentGold,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          )
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
                             _justRestored
-                                ? Icons.wifi_rounded
-                                : Icons.wifi_off_rounded,
-                            size: 18,
-                            color: _justRestored
-                                ? const Color(0xFF4CAF50)
-                                : AppColors.accentGold,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _justRestored
-                                  ? 'Connected · Internet connection restored'
-                                  : 'Offline · Please connect to the internet',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: colorScheme.onSurface,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                                ? 'Internet connection restored'
+                                : 'No internet connection · Please connect to the internet',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
                             ),
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          if (_isOffline) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 3.5),
-                              decoration: BoxDecoration(
-                                color:
-                                    AppColors.accentGold.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                'Details',
-                                style: AppTypography.labelCaps.copyWith(
-                                  color: AppColors.accentGold,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.0,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
