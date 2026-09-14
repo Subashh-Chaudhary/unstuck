@@ -48,6 +48,13 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
   @override
   void initState() {
     super.initState();
+    // Instant sync load from cache to prevent blank spinner lag
+    final cached = _bookshelfService.cachedBooks;
+    if (cached.isNotEmpty) {
+      _shelfBooks = List.from(cached);
+      _isLoading = false;
+      _showManualEntry = false;
+    }
     _loadShelf();
   }
 
@@ -65,8 +72,9 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
       setState(() {
         _shelfBooks = books;
         _isLoading = false;
-        // If shelf is empty, default to manual entry open
-        _showManualEntry = books.isEmpty;
+        if (books.isEmpty) {
+          _showManualEntry = true;
+        }
       });
     }
   }
@@ -365,50 +373,54 @@ class _BookTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 68,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.accentGold.withValues(alpha: 0.14)
-              : colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppColors.accentGold : colorScheme.outlineVariant.withValues(alpha: 0.5),
-            width: isSelected ? 1.5 : 1.0,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 68,
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.accentGold.withValues(alpha: 0.14)
+                : colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? AppColors.accentGold : colorScheme.outlineVariant.withValues(alpha: 0.5),
+              width: isSelected ? 1.5 : 1.0,
+            ),
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (isSelected)
-              const Icon(Icons.check_circle_rounded,
-                  size: 18, color: AppColors.accentGold)
-            else
-              Icon(
-                Icons.menu_book_rounded,
-                size: 22,
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
-                book.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelSmall.copyWith(
-                  fontSize: 10,
-                  color: isSelected ? AppColors.accentGold : colorScheme.onSurfaceVariant,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  height: 1.3,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isSelected)
+                const Icon(Icons.check_circle_rounded,
+                    size: 18, color: AppColors.accentGold)
+              else
+                Icon(
+                  Icons.menu_book_rounded,
+                  size: 22,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  book.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 10,
+                    color: isSelected ? AppColors.accentGold : colorScheme.onSurfaceVariant,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    height: 1.3,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -424,37 +436,41 @@ class _AddBookTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 68,
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-            width: 1.0,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 68,
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              width: 1.0,
+            ),
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.add_rounded,
-              size: 22,
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Enter manually',
-              textAlign: TextAlign.center,
-              style: AppTypography.labelSmall.copyWith(
-                fontSize: 10,
-                color: colorScheme.onSurfaceVariant,
-                height: 1.3,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.add_rounded,
+                size: 22,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                'Enter manually',
+                textAlign: TextAlign.center,
+                style: AppTypography.labelSmall.copyWith(
+                  fontSize: 10,
+                  color: colorScheme.onSurfaceVariant,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -202,10 +202,59 @@ class OcrService {
     return _buildEmptyScannedPassage(imagePath);
   }
 
-  /// Efficiently decodes image dimensions from a file path.
+  /// Efficiently decodes image dimensions from a file path without full bitmap decoding.
   Future<Size?> _getImageSize(String path) async {
     try {
-      final bytes = await File(path).readAsBytes();
+      final file = File(path);
+      if (!file.existsSync()) return null;
+
+      // Fast path: try reading first 32KB to extract JPEG/PNG headers directly
+      final raf = await file.open(mode: FileMode.read);
+      try {
+        final length = await raf.length();
+        final bytesToRead = length < 32768 ? length : 32768;
+        final buffer = await raf.read(bytesToRead);
+
+        if (buffer.length >= 8 &&
+            buffer[0] == 0x89 &&
+            buffer[1] == 0x50 &&
+            buffer[2] == 0x4E &&
+            buffer[3] == 0x47) {
+          // PNG format: width & height are at offset 16 and 20 (big-endian 32-bit int)
+          if (buffer.length >= 24) {
+            final width = (buffer[16] << 24) | (buffer[17] << 16) | (buffer[18] << 8) | buffer[19];
+            final height = (buffer[20] << 24) | (buffer[21] << 16) | (buffer[22] << 8) | buffer[23];
+            return Size(width.toDouble(), height.toDouble());
+          }
+        } else if (buffer.length >= 2 && buffer[0] == 0xFF && buffer[1] == 0xD8) {
+          // JPEG format: walk markers to find SOF (0xFF, 0xC0..0xCF except 0xC4/0xC8/0xCC)
+          int offset = 2;
+          while (offset < buffer.length - 8) {
+            if (buffer[offset] != 0xFF) {
+              offset++;
+              continue;
+            }
+            final marker = buffer[offset + 1];
+            // SOF0..SOF15 markers (excluding DHT, JPG, DAC)
+            if ((marker >= 0xC0 && marker <= 0xC3) ||
+                (marker >= 0xC5 && marker <= 0xC7) ||
+                (marker >= 0xC9 && marker <= 0xCB) ||
+                (marker >= 0xCD && marker <= 0xCF)) {
+              final height = (buffer[offset + 5] << 8) | buffer[offset + 6];
+              final width = (buffer[offset + 7] << 8) | buffer[offset + 8];
+              return Size(width.toDouble(), height.toDouble());
+            }
+            // Move past this segment
+            final segmentLength = (buffer[offset + 2] << 8) | buffer[offset + 3];
+            offset += 2 + segmentLength;
+          }
+        }
+      } finally {
+        await raf.close();
+      }
+
+      // Fallback: instantiateImageCodec
+      final bytes = await file.readAsBytes();
       final codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
       final image = frame.image;

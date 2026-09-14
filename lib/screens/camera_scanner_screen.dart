@@ -274,8 +274,8 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     }
 
     final elapsedMs = DateTime.now().difference(startTime).inMilliseconds;
-    if (elapsedMs < 1600) {
-      await Future.delayed(Duration(milliseconds: 1600 - elapsedMs));
+    if (elapsedMs < 250) {
+      await Future.delayed(Duration(milliseconds: 250 - elapsedMs));
     }
 
     if (!mounted) return;

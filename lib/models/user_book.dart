@@ -52,6 +52,32 @@ class UserBook {
     );
   }
 
+  UserBook copyWith({
+    String? userBookId,
+    String? bookId,
+    String? title,
+    String? author,
+    ReadingStatus? status,
+    String? coverUrl,
+    String? isbn,
+    double? rating,
+    DateTime? startedAt,
+    DateTime? finishedAt,
+  }) {
+    return UserBook(
+      userBookId: userBookId ?? this.userBookId,
+      bookId: bookId ?? this.bookId,
+      title: title ?? this.title,
+      author: author ?? this.author,
+      status: status ?? this.status,
+      coverUrl: coverUrl ?? this.coverUrl,
+      isbn: isbn ?? this.isbn,
+      rating: rating ?? this.rating,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+    );
+  }
+
   Map<String, dynamic> toInsertJson({required String userId}) {
     return {
       'user_id': userId,

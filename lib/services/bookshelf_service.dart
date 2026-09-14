@@ -18,15 +18,22 @@ class BookshelfService {
 
   String? get _userId => _client?.auth.currentUser?.id;
 
+  List<UserBook>? _cachedBooks;
+  List<UserBook> get cachedBooks => _cachedBooks ?? const [];
+
   // ─────────────────────────────────────────────────────────────
   // Fetch
   // ─────────────────────────────────────────────────────────────
 
   /// Fetches all books on the current user's shelf, joined with book metadata.
-  Future<List<UserBook>> fetchMyBooks() async {
+  Future<List<UserBook>> fetchMyBooks({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedBooks != null) {
+      return _cachedBooks!;
+    }
+
     final client = _client;
     final userId = _userId;
-    if (client == null || userId == null) return [];
+    if (client == null || userId == null) return _cachedBooks ?? [];
 
     try {
       final rows = await client
@@ -35,12 +42,14 @@ class BookshelfService {
           .eq('user_id', userId)
           .order('created_at', ascending: false);
 
-      return (rows as List)
+      final books = (rows as List)
           .map((row) => UserBook.fromJson(row as Map<String, dynamic>))
           .toList();
+      _cachedBooks = books;
+      return books;
     } catch (e) {
       debugPrint('BookshelfService.fetchMyBooks error: $e');
-      return [];
+      return _cachedBooks ?? [];
     }
   }
 
@@ -107,7 +116,16 @@ class BookshelfService {
           .select('*, books(id, title, author, cover_url, isbn)')
           .single();
 
-      return UserBook.fromJson(userBookRow);
+      final newBook = UserBook.fromJson(userBookRow);
+      if (_cachedBooks != null) {
+        final existingIdx = _cachedBooks!.indexWhere((b) => b.userBookId == newBook.userBookId);
+        if (existingIdx >= 0) {
+          _cachedBooks![existingIdx] = newBook;
+        } else {
+          _cachedBooks!.insert(0, newBook);
+        }
+      }
+      return newBook;
     } catch (e) {
       debugPrint('BookshelfService.upsertBook error: $e');
       return null;
@@ -123,6 +141,12 @@ class BookshelfService {
           .from('user_books')
           .update({'status': status.value})
           .eq('id', userBookId);
+      if (_cachedBooks != null) {
+        final idx = _cachedBooks!.indexWhere((b) => b.userBookId == userBookId);
+        if (idx >= 0) {
+          _cachedBooks![idx] = _cachedBooks![idx].copyWith(status: status);
+        }
+      }
     } catch (e) {
       debugPrint('BookshelfService.updateStatus error: $e');
     }
@@ -134,6 +158,7 @@ class BookshelfService {
     if (client == null) return;
     try {
       await client.from('user_books').delete().eq('id', userBookId);
+      _cachedBooks?.removeWhere((b) => b.userBookId == userBookId);
     } catch (e) {
       debugPrint('BookshelfService.removeBook error: $e');
     }
