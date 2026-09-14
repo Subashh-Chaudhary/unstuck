@@ -23,7 +23,7 @@ class GeminiService {
 
   GeminiService({
     this.apiKey,
-    this.modelName = 'gemini-3.6-flash',
+    this.modelName = 'gemini-1.5-flash',
   });
 
   /// Default system prompt template for Unstuck reading companion.
@@ -75,8 +75,9 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
 
     final candidateModels = <String>{
       modelName,
-      'gemini-3.6-flash',
-      'gemini-3.1-pro-preview',
+      'gemini-1.5-flash',
+      'gemini-2.0-flash',
+      'gemini-1.5-flash-8b',
     }.toList();
 
     Object? lastError;
@@ -136,13 +137,20 @@ TAGS: <3-4 relevant thematic tags>
       }
     }
 
-    // All candidates exhausted — throw a typed exception so the UI can show
-    // a real error with a retry option instead of a fake generated summary.
-    throw GeminiServiceException(
-      'AI analysis unavailable. '
-      '${lastError != null ? lastError.toString() : 'All model candidates failed.'} '
-      'Please check your internet connection and try again.',
-    );
+    // All candidates exhausted — throw a typed exception with clear user-facing message
+    String errorMessage = 'AI analysis temporarily unavailable. Please try again.';
+    final errStr = lastError?.toString() ?? '';
+    if (errStr.contains('503') || errStr.toLowerCase().contains('high demand')) {
+      errorMessage = 'Gemini servers are currently experiencing high traffic. Please retry in a few moments.';
+    } else if (errStr.toLowerCase().contains('quota') || errStr.toLowerCase().contains('rate limit')) {
+      errorMessage = 'API rate limit reached. Please wait a few seconds and tap Retry.';
+    } else if (errStr.toLowerCase().contains('api key not valid')) {
+      errorMessage = 'Invalid Gemini API key. Please check your API key in configuration.';
+    } else if (errStr.toLowerCase().contains('socket') || errStr.toLowerCase().contains('timeout')) {
+      errorMessage = 'Network timeout. Please check your internet connection and try again.';
+    }
+
+    throw GeminiServiceException(errorMessage);
   }
 
   ReadingEntry _parseGeminiResponse({

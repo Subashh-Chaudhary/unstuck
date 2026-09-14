@@ -348,6 +348,7 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     if (newEntry != null && mounted) {
       widget.onScanCompleted(newEntry);
+      Navigator.of(context).pop(newEntry);
     }
   }
 

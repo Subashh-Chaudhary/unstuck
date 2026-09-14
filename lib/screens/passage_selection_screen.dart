@@ -123,11 +123,11 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.wifi_off_rounded, color: AppColors.accentGold, size: 18),
+              const Icon(Icons.info_outline_rounded, color: AppColors.accentGold, size: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'AI analysis unavailable. Check your connection and try again.',
+                  e.message,
                   style: AppTypography.labelSmall.copyWith(
                     color: AppColors.primary,
                     fontSize: 12,

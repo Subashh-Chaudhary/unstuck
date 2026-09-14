@@ -115,13 +115,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     if (!mounted || scanContext == null) return;
 
     // 2. Open CameraScannerScreen with the chosen ScanContext
-    Navigator.of(context).push(
+    final newEntry = await Navigator.of(context).push<ReadingEntry>(
       MaterialPageRoute(
         builder: (_) => CameraScannerScreen(
           scanContext: scanContext,
-          onScanCompleted: (ReadingEntry newEntry) {
-            ExplanationSheet.show(context, newEntry);
-          },
+          onScanCompleted: (ReadingEntry entry) {},
           onOpenSavedHistory: () {
             setState(() {
               _currentTabIndex = 0;
@@ -131,6 +129,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         ),
       ),
     );
+
+    if (newEntry != null && mounted) {
+      ExplanationSheet.show(context, newEntry);
+    }
   }
 
   @override
