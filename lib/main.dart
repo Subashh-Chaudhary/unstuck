@@ -11,8 +11,10 @@ import 'screens/library_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan/scan_context_sheet.dart';
 import 'screens/splash_screen.dart';
+import 'services/connectivity_service.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/connectivity_banner.dart';
 import 'widgets/responsive_navigation.dart';
 
 void main() async {
@@ -32,6 +34,7 @@ void main() async {
   }
 
   await ThemeService().init();
+  await ConnectivityService().init();
 
   runApp(const UnstuckApp());
 }
@@ -50,6 +53,11 @@ class UnstuckApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeMode,
+          builder: (context, child) {
+            return ConnectivityBanner(
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: const SplashScreen(),
         );
       },

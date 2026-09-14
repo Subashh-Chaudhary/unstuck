@@ -45,6 +45,7 @@ dependencies:
   google_sign_in: ^6.2.2
   flutter_dotenv: ^5.2.1
   shared_preferences: ^2.2.0
+  connectivity_plus: ^7.3.1
 
 
 
