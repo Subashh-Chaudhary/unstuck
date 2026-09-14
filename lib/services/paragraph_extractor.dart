@@ -9,7 +9,15 @@ class ParagraphExtractor {
     if (rawLines.isEmpty) return [];
 
     final sortedLines = List<ParsedTextLine>.from(rawLines)
-      ..sort((a, b) => a.index.compareTo(b.index));
+      ..sort((a, b) {
+        // Sort by spatial position (top-to-bottom, left-to-right) rather than
+        // ML Kit insertion order, which is NOT guaranteed to be reading order.
+        final yDiff = a.boundingBox.top.compareTo(b.boundingBox.top);
+        // Use an 8-pixel tolerance: lines within 8px of the same Y are treated
+        // as being on the same row and broken by their X position.
+        if (yDiff.abs() > 8) return yDiff;
+        return a.boundingBox.left.compareTo(b.boundingBox.left);
+      });
 
     final paragraphs = <ParsedParagraph>[];
     List<ParsedTextLine> currentGroup = [sortedLines.first];
@@ -21,8 +29,9 @@ class ParagraphExtractor {
       final prevHeight = prevLine.boundingBox.height > 0 ? prevLine.boundingBox.height : 16.0;
       final verticalGap = currLine.boundingBox.top - prevLine.boundingBox.bottom;
 
-      // If gap exceeds 1.45x line height or lines are indented dramatically, start a new paragraph
-      if (verticalGap > prevHeight * 1.45 || verticalGap < -prevHeight * 0.5) {
+      // If gap exceeds 1.2x line height (book-appropriate threshold) or lines
+      // significantly overlap vertically (multi-column / mis-sorted), start a new paragraph.
+      if (verticalGap > prevHeight * 1.2 || verticalGap < -prevHeight * 0.3) {
         paragraphs.add(_createParagraphFromGroup(paragraphs.length, currentGroup));
         currentGroup = [currLine];
       } else {

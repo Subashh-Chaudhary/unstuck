@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../theme/app_colors.dart';
@@ -253,10 +254,17 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
     }
 
     final ocrService = OcrService();
+
+    // Read the real sensor orientation from the camera controller so that
+    // OcrService doesn't have to guess via the brute-force 4-rotation loop.
+    final deviceOrientation = _cameraController?.value.deviceOrientation;
+    final sensorRotation = _deviceOrientationToDegrees(deviceOrientation);
+
     final passageSelection = await ocrService.processImage(
       capturedImagePath,
       cropNormalizedRect: cropNormalizedRect,
       screenSize: size,
+      sensorOrientation: sensorRotation,
     );
 
     if (mounted) {
@@ -340,6 +348,23 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
     if (newEntry != null && mounted) {
       widget.onScanCompleted(newEntry);
+    }
+  }
+
+  /// Converts a Flutter [DeviceOrientation] to its equivalent rotation in
+  /// degrees (0, 90, 180, 270). Returns null when orientation is unknown so
+  /// [OcrService] falls back to heuristic rotation detection.
+  int? _deviceOrientationToDegrees(DeviceOrientation? orientation) {
+    if (orientation == null) return null;
+    switch (orientation) {
+      case DeviceOrientation.portraitUp:
+        return 0;
+      case DeviceOrientation.landscapeLeft:
+        return 90;
+      case DeviceOrientation.portraitDown:
+        return 180;
+      case DeviceOrientation.landscapeRight:
+        return 270;
     }
   }
 

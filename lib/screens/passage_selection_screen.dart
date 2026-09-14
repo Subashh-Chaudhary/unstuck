@@ -114,36 +114,64 @@ class _PassageSelectionScreenState extends State<PassageSelectionScreen> {
         widget.onAnalysisCompleted!(entry);
       }
       Navigator.of(context).pop(entry);
-    } catch (e) {
-      debugPrint('Gemini analysis error or timeout: $e');
+    } on GeminiServiceException catch (e) {
+      // Gemini failed with a known, typed error — show an honest message
+      // and let the user retry. Do NOT save a fake entry.
+      debugPrint('Gemini analysis failed: $e');
       if (!mounted) return;
-
-      final title = widget.bookTitle;
-      final authorName = widget.author;
-      final target = _selection.targetPhrase.isNotEmpty
-          ? _selection.targetPhrase
-          : 'Selected passage';
-
-      final fallbackEntry = ReadingEntry(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        date: 'JUST NOW · LIVE SCAN',
-        bookTitle: title,
-        author: authorName,
-        chapter: widget.chapter ?? 'Extracted Passage',
-        content: target,
-        analysis:
-            'In "$title", $authorName highlights "$target". Surrounding context provides further grounding for this excerpt.',
-        plainEnglishMeaning:
-            'In simple terms, "$target" expresses a key message within this scanned excerpt.',
-        tags: ['Reading Companion', 'Passage Context'],
-        type: EntryType.quote,
-        isBookmarked: true,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.wifi_off_rounded, color: AppColors.accentGold, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'AI analysis unavailable. Check your connection and try again.',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.primary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xF21E1E22),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.accentGold, width: 1),
+          ),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'Retry',
+            textColor: AppColors.accentGold,
+            onPressed: _startGeminiAnalysis,
+          ),
+        ),
       );
-
-      if (widget.onAnalysisCompleted != null) {
-        widget.onAnalysisCompleted!(fallbackEntry);
-      }
-      Navigator.of(context).pop(fallbackEntry);
+    } catch (e) {
+      // Unexpected error (timeout, network exception, etc.)
+      debugPrint('Gemini analysis unexpected error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Something went wrong. Please try again.',
+            style: AppTypography.labelSmall.copyWith(color: AppColors.primary),
+          ),
+          backgroundColor: const Color(0xF21E1E22),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          duration: const Duration(seconds: 5),
+          action: SnackBarAction(
+            label: 'Retry',
+            textColor: AppColors.accentGold,
+            onPressed: _startGeminiAnalysis,
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {

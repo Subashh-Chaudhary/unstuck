@@ -12,10 +12,15 @@ class OcrService {
   final TextRecognizer _textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
 
   /// Performs OCR text extraction on the provided image file path, strictly extracting text within the crop aperture.
+  ///
+  /// [sensorOrientation]: The camera sensor rotation in degrees (0, 90, 180, 270).
+  /// When provided by the caller (from [CameraController.value.deviceOrientation]),
+  /// it is used directly. When null, all four rotations are tried heuristically.
   Future<ScannedPassageSelection> processImage(
     String imagePath, {
-    Rect? cropNormalizedRect, // Normalized (0.0 to 1.0) coordinates of aperture window
+    Rect? cropNormalizedRect, // Normalized (0.0–1.0) coordinates of the aperture window
     Size? screenSize,         // Screen viewport size for BoxFit.cover projection
+    int? sensorOrientation,   // Camera sensor rotation: 0 | 90 | 180 | 270
   }) async {
     try {
       final fileExists = File(imagePath).existsSync();
@@ -48,18 +53,27 @@ class OcrService {
         if (allLines.isNotEmpty) {
           List<ParsedTextLine> framedLines = allLines;
 
-          // STRICT CROP FILTERING: Only include text lines falling inside the aperture box
+          // STRICT CROP FILTERING: Only include text lines whose bounding box
+          // overlaps ≥60% vertically with the aperture rectangle.
           if (cropNormalizedRect != null) {
-            Size? imgSize = await _getImageSize(imagePath);
+            final Size? imgSize = await _getImageSize(imagePath);
 
-            double imgWidth = imgSize?.width ?? 1000.0;
-            double imgHeight = imgSize?.height ?? 1000.0;
+            double imgWidth;
+            double imgHeight;
 
-            if (imgSize == null) {
-              final maxLineRight = allLines.map((l) => l.boundingBox.right).reduce((a, b) => a > b ? a : b);
-              final maxLineBottom = allLines.map((l) => l.boundingBox.bottom).reduce((a, b) => a > b ? a : b);
-              if (maxLineRight > 0) imgWidth = maxLineRight.toDouble();
-              if (maxLineBottom > 0) imgHeight = maxLineBottom.toDouble();
+            if (imgSize != null) {
+              imgWidth = imgSize.width;
+              imgHeight = imgSize.height;
+            } else {
+              // Derive from OCR bounding boxes — far more accurate than 1000×1000.
+              imgWidth = allLines
+                  .map((l) => l.boundingBox.right)
+                  .reduce((a, b) => a > b ? a : b)
+                  .clamp(100.0, 10000.0);
+              imgHeight = allLines
+                  .map((l) => l.boundingBox.bottom)
+                  .reduce((a, b) => a > b ? a : b)
+                  .clamp(100.0, 10000.0);
             }
 
             final sw = (screenSize != null && screenSize.width > 0) ? screenSize.width : imgWidth;
@@ -70,68 +84,96 @@ class OcrService {
             final cropXMin = cropNormalizedRect.left;
             final cropXMax = cropNormalizedRect.right;
 
-            // Evaluate 4 possible camera rotation candidates (0°, 90°, 180°, 270°) using BoxFit.cover projection
-            int bestRot = 0;
-            int maxMatchCount = -1;
+            // Determine the best rotation candidate.
+            // When the caller supplies the real sensor orientation, use it directly.
+            // Otherwise, evaluate all 4 candidates and pick the one where lines
+            // are most concentrated inside the crop box (heuristic).
+            int bestRot;
+            if (sensorOrientation != null) {
+              bestRot = (sensorOrientation ~/ 90).clamp(0, 3);
+            } else {
+              bestRot = 0;
+              int maxMatchCount = -1;
+              for (int rot = 0; rot < 4; rot++) {
+                final cw = (rot == 1 || rot == 3) ? imgHeight : imgWidth;
+                final ch = (rot == 1 || rot == 3) ? imgWidth : imgHeight;
+                final scale = (sw / cw > sh / ch) ? sw / cw : sh / ch;
+                final offX = (sw - cw * scale) / 2.0;
+                final offY = (sh - ch * scale) / 2.0;
 
-            for (int rot = 0; rot < 4; rot++) {
-              final cw = (rot == 1 || rot == 3) ? imgHeight : imgWidth;
-              final ch = (rot == 1 || rot == 3) ? imgWidth : imgHeight;
-              final scale = (sw / cw > sh / ch) ? sw / cw : sh / ch;
-              final dispW = cw * scale;
-              final dispH = ch * scale;
-              final offX = (sw - dispW) / 2.0;
-              final offY = (sh - dispH) / 2.0;
-
-              int matchCount = 0;
-              for (final line in allLines) {
-                final cx = (line.boundingBox.left + line.boundingBox.right) / 2.0;
-                final cy = (line.boundingBox.top + line.boundingBox.bottom) / 2.0;
-
-                double rx, ry;
-                if (rot == 0) { rx = cx; ry = cy; }
-                else if (rot == 1) { rx = imgHeight - cy; ry = cx; }
-                else if (rot == 2) { rx = imgWidth - cx; ry = imgHeight - cy; }
-                else { rx = cy; ry = imgWidth - cx; }
-
-                final screenX = (rx * scale + offX) / sw;
-                final screenY = (ry * scale + offY) / sh;
-
-                if (screenY >= cropYMin && screenY <= cropYMax && screenX >= cropXMin && screenX <= cropXMax) {
-                  matchCount++;
+                int matchCount = 0;
+                for (final line in allLines) {
+                  final cx = (line.boundingBox.left + line.boundingBox.right) / 2.0;
+                  final cy = (line.boundingBox.top + line.boundingBox.bottom) / 2.0;
+                  double rx, ry;
+                  if (rot == 0)      { rx = cx; ry = cy; }
+                  else if (rot == 1) { rx = imgHeight - cy; ry = cx; }
+                  else if (rot == 2) { rx = imgWidth - cx; ry = imgHeight - cy; }
+                  else               { rx = cy; ry = imgWidth - cx; }
+                  final screenX = (rx * scale + offX) / sw;
+                  final screenY = (ry * scale + offY) / sh;
+                  if (screenY >= cropYMin && screenY <= cropYMax &&
+                      screenX >= cropXMin && screenX <= cropXMax) {
+                    matchCount++;
+                  }
                 }
-              }
-
-              if (matchCount > maxMatchCount) {
-                maxMatchCount = matchCount;
-                bestRot = rot;
+                if (matchCount > maxMatchCount) {
+                  maxMatchCount = matchCount;
+                  bestRot = rot;
+                }
               }
             }
 
+            // Apply final projection using the best/known rotation.
             final cw = (bestRot == 1 || bestRot == 3) ? imgHeight : imgWidth;
             final ch = (bestRot == 1 || bestRot == 3) ? imgWidth : imgHeight;
             final scale = (sw / cw > sh / ch) ? sw / cw : sh / ch;
-            final dispW = cw * scale;
-            final dispH = ch * scale;
-            final offX = (sw - dispW) / 2.0;
-            final offY = (sh - dispH) / 2.0;
+            final offX = (sw - cw * scale) / 2.0;
+            final offY = (sh - ch * scale) / 2.0;
 
             framedLines = allLines.where((line) {
-              final cx = (line.boundingBox.left + line.boundingBox.right) / 2.0;
-              final cy = (line.boundingBox.top + line.boundingBox.bottom) / 2.0;
+              // Rotate the bounding box corners into screen space.
+              double lineTop, lineBot, lineLeft, lineRight;
+              if (bestRot == 0) {
+                lineTop = line.boundingBox.top;
+                lineBot = line.boundingBox.bottom;
+                lineLeft = line.boundingBox.left;
+                lineRight = line.boundingBox.right;
+              } else if (bestRot == 1) {
+                lineTop = imgHeight - line.boundingBox.right;
+                lineBot = imgHeight - line.boundingBox.left;
+                lineLeft = line.boundingBox.top;
+                lineRight = line.boundingBox.bottom;
+              } else if (bestRot == 2) {
+                lineTop = imgHeight - line.boundingBox.bottom;
+                lineBot = imgHeight - line.boundingBox.top;
+                lineLeft = imgWidth - line.boundingBox.right;
+                lineRight = imgWidth - line.boundingBox.left;
+              } else {
+                lineTop = line.boundingBox.left;
+                lineBot = line.boundingBox.right;
+                lineLeft = imgWidth - line.boundingBox.bottom;
+                lineRight = imgWidth - line.boundingBox.top;
+              }
 
-              double rx, ry;
-              if (bestRot == 0) { rx = cx; ry = cy; }
-              else if (bestRot == 1) { rx = imgHeight - cy; ry = cx; }
-              else if (bestRot == 2) { rx = imgWidth - cx; ry = imgHeight - cy; }
-              else { rx = cy; ry = imgWidth - cx; }
+              // Project to normalised screen coordinates.
+              final normTop    = (lineTop  * scale + offY) / sh;
+              final normBot    = (lineBot  * scale + offY) / sh;
+              final normLeft   = (lineLeft  * scale + offX) / sw;
+              final normRight  = (lineRight * scale + offX) / sw;
 
-              final screenX = (rx * scale + offX) / sw;
-              final screenY = (ry * scale + offY) / sh;
+              // Require ≥60% vertical overlap AND horizontal centre inside the crop.
+              final overlapTop    = normTop.clamp(cropYMin, cropYMax);
+              final overlapBot    = normBot.clamp(cropYMin, cropYMax);
+              final lineHeight    = (normBot - normTop).clamp(0.001, 1.0);
+              final verticalRatio = (overlapBot - overlapTop) / lineHeight;
 
-              return screenY >= cropYMin && screenY <= cropYMax && screenX >= cropXMin && screenX <= cropXMax;
+              final horizCenter = (normLeft + normRight) / 2.0;
+
+              return verticalRatio >= 0.6 &&
+                     horizCenter >= cropXMin &&
+                     horizCenter <= cropXMax;
             }).toList();
-
           }
 
           if (framedLines.isNotEmpty) {

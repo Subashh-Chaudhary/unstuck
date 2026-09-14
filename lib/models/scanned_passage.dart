@@ -114,9 +114,15 @@ class ScannedPassageSelection {
   String get contextBefore {
     if (contextBeforeCount <= 0 || targetPhrase.isEmpty) return '';
     final phrases = allPhrases;
+    // Normalise both sides to make matching robust against OCR whitespace /
+    // punctuation differences that would cause exact equality to fail.
+    final normalizedTarget = targetPhrase.trim().toLowerCase();
     int firstIdx = -1;
     for (int i = 0; i < phrases.length; i++) {
-      if (phrases[i] == targetPhrase || targetPhrase.contains(phrases[i])) {
+      final normalizedPhrase = phrases[i].trim().toLowerCase();
+      if (normalizedPhrase == normalizedTarget ||
+          normalizedTarget.contains(normalizedPhrase) ||
+          normalizedPhrase.contains(normalizedTarget)) {
         firstIdx = i;
         break;
       }
@@ -130,9 +136,13 @@ class ScannedPassageSelection {
   String get contextAfter {
     if (contextAfterCount <= 0 || targetPhrase.isEmpty) return '';
     final phrases = allPhrases;
+    final normalizedTarget = targetPhrase.trim().toLowerCase();
     int lastIdx = -1;
     for (int i = phrases.length - 1; i >= 0; i--) {
-      if (phrases[i] == targetPhrase || targetPhrase.contains(phrases[i])) {
+      final normalizedPhrase = phrases[i].trim().toLowerCase();
+      if (normalizedPhrase == normalizedTarget ||
+          normalizedTarget.contains(normalizedPhrase) ||
+          normalizedPhrase.contains(normalizedTarget)) {
         lastIdx = i;
         break;
       }
@@ -155,7 +165,7 @@ class ScannedPassageSelection {
       buffer.writeln();
     }
 
-    buffer.writeln('[TARGET PHRASE]');
+    buffer.writeln('[TARGET STUCK PHRASE]');
     buffer.writeln(targetPhrase);
     buffer.writeln();
 

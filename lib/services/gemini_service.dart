@@ -5,6 +5,17 @@ import '../models/reading_entry.dart';
 import '../models/scanned_passage.dart';
 import '../models/user_preferences.dart';
 
+/// Thrown when the Gemini API call fails across all model candidates,
+/// or when the API key is absent. Callers should surface this to the user
+/// instead of silently swallowing it with a fake summary.
+class GeminiServiceException implements Exception {
+  final String message;
+  const GeminiServiceException(this.message);
+
+  @override
+  String toString() => 'GeminiServiceException: $message';
+}
+
 /// Configurable service for calling Gemini API with custom system prompts and passage context.
 class GeminiService {
   final String? apiKey;
@@ -24,18 +35,26 @@ The user will provide a specific target phrase ([TARGET STUCK PHRASE]) that they
 
 Instructions:
 1. FOCUS: Focus your explanation primarily on clarifying the [TARGET STUCK PHRASE].
-2. CONTEXT SYNTHESIS: Seamlessly incorporate the [PRECEDING CONTEXT] and [FOLLOWING CONTEXT] to resolve ambiguous pronouns, authorial intent, logical transitions, and philosophical nuances.
+2. CONTEXT SYNTHESIS: Seamlessly incorporate the [PRECEDING CONTEXT] and [FOLLOWING CONTEXT] to resolve ambiguous pronouns, authorial intent, logical transitions, and philosophical nuances. If [PRECEDING CONTEXT] or [FOLLOWING CONTEXT] is absent, base your analysis solely on [TARGET STUCK PHRASE] itself — do not invent surrounding context.
 3. PLAIN ENGLISH: Translate the target phrase into plain, accessible, everyday modern English.
-4. LITERARY ANALYSIS: Provide a concise 2-3 sentence analysis explaining WHY the author wrote this and how it connects to the surrounding text.
+4. LITERARY ANALYSIS: Provide a concise 2-3 sentence analysis explaining WHY the author wrote this and how it connects to the surrounding text. Always reference the BOOK TITLE and AUTHOR to ground your analysis in the specific work.
 5. TAGS: Provide 3-4 concise, high-value thematic tags (e.g., Stoicism, Moral Philosophy, Mindset).
+6. OCR QUALITY GUARD: If the [TARGET STUCK PHRASE] appears to be garbled, fragmented, or contains random characters that do not form coherent words (i.e., it looks like OCR noise), respond with exactly:
+   PLAIN_ENGLISH: The scanned text was unclear. Please re-scan the passage, ensuring the text is well-lit and in focus.
+   ANALYSIS: N/A
+   TAGS: Rescan Needed
+   Do not attempt to fabricate meaning for nonsensical text.
 
-Strict Output Format:
+Strict Output Format (always use these exact labels, each on its own line):
 PLAIN_ENGLISH: <Clear 1-2 sentence modern English explanation>
 ANALYSIS: <Deep 2-3 sentence contextual analysis of intent and nuance>
 TAGS: <Tag1, Tag2, Tag3, Tag4>
 ''';
 
-  /// Generates a complete ReadingEntry by querying the Gemini API or returning structured insights.
+  /// Generates a complete ReadingEntry by querying the Gemini API.
+  ///
+  /// Throws [GeminiServiceException] if the API key is absent or all model
+  /// candidates fail. Callers must handle this and surface a real error to the user.
   ///
   /// Pass [userPrefs] to inject personalized reader context into the system prompt,
   /// e.g. age range, preferred genres, and explanation language.
@@ -48,32 +67,45 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
   }) async {
     final effectiveApiKey = apiKey ?? ApiConfig.geminiApiKey;
 
-    if (effectiveApiKey.isNotEmpty) {
-      final candidateModels = <String>{
-        modelName,
-        'gemini-1.5-flash-latest',
-        'gemini-1.5-pro-latest',
-        'gemini-1.5-flash',
-        'gemini-1.5-pro',
-        'gemini-1.0-pro',
-      }.toList();
+    if (effectiveApiKey.isEmpty) {
+      throw const GeminiServiceException(
+        'Gemini API key is not configured. Please add your key in settings.',
+      );
+    }
 
-      for (final currentModel in candidateModels) {
-        try {
-          // Build personalised system prompt if user preferences are available
-          final readerContext = userPrefs?.toGeminiContext();
-          final basePrompt = customSystemPrompt ?? defaultSystemPrompt;
-          final effectiveSystemPrompt = readerContext != null
-              ? '$basePrompt\n\n$readerContext\nTailor your explanations accordingly.'
-              : basePrompt;
+    final candidateModels = <String>{
+      modelName,
+      'gemini-1.5-flash-latest',
+      'gemini-1.5-pro-latest',
+      'gemini-1.5-flash',
+      'gemini-1.5-pro',
+      'gemini-1.0-pro',
+    }.toList();
 
-          final model = GenerativeModel(
-            model: currentModel,
-            apiKey: effectiveApiKey,
-            systemInstruction: Content.system(effectiveSystemPrompt),
-          );
+    Object? lastError;
 
-          final prompt = '''
+    for (final currentModel in candidateModels) {
+      try {
+        // Build personalised system prompt if user preferences are available
+        final readerContext = userPrefs?.toGeminiContext();
+        final basePrompt = customSystemPrompt ?? defaultSystemPrompt;
+        final effectiveSystemPrompt = readerContext != null
+            ? '$basePrompt\n\n$readerContext\nTailor your explanations accordingly.'
+            : basePrompt;
+
+        final model = GenerativeModel(
+          model: currentModel,
+          apiKey: effectiveApiKey,
+          systemInstruction: Content.system(effectiveSystemPrompt),
+          // Low temperature for factual, grounded text explanation.
+          // Default (~0.9) produces creative but unreliable output.
+          generationConfig: GenerationConfig(
+            temperature: 0.2,
+            maxOutputTokens: 512,
+          ),
+        );
+
+        final prompt = '''
 BOOK TITLE: $bookTitle
 AUTHOR: $author
 
@@ -86,27 +118,32 @@ ANALYSIS: <Nuanced 2-3 sentence breakdown referencing surrounding context>
 TAGS: <3-4 relevant thematic tags>
 ''';
 
-          final response = await model
-              .generateContent([Content.text(prompt)])
-              .timeout(const Duration(seconds: 25));
-          final responseText = response.text ?? '';
+        final response = await model
+            .generateContent([Content.text(prompt)])
+            .timeout(const Duration(seconds: 25));
+        final responseText = response.text ?? '';
 
-          if (responseText.isNotEmpty) {
-            return _parseGeminiResponse(
-              responseText: responseText,
-              selection: selection,
-              bookTitle: bookTitle,
-              author: author,
-            );
-          }
-        } catch (e) {
-          debugPrint('Gemini API call ($currentModel) failed: $e.');
+        if (responseText.isNotEmpty) {
+          return _parseGeminiResponse(
+            responseText: responseText,
+            selection: selection,
+            bookTitle: bookTitle,
+            author: author,
+          );
         }
+      } catch (e) {
+        lastError = e;
+        debugPrint('Gemini API call ($currentModel) failed: $e.');
       }
     }
 
-    // Dynamic contextual fallback response when API key is not configured or network call fails
-    return _buildFallbackReadingEntry(selection, bookTitle, author);
+    // All candidates exhausted — throw a typed exception so the UI can show
+    // a real error with a retry option instead of a fake generated summary.
+    throw GeminiServiceException(
+      'AI analysis unavailable. '
+      '${lastError != null ? lastError.toString() : 'All model candidates failed.'} '
+      'Please check your internet connection and try again.',
+    );
   }
 
   ReadingEntry _parseGeminiResponse({
@@ -115,45 +152,72 @@ TAGS: <3-4 relevant thematic tags>
     required String bookTitle,
     required String author,
   }) {
-    String plainEnglish = '';
-    String analysis = '';
-    List<String> tags = [];
+    // State-machine parser: accumulates multi-line field values correctly.
+    // A label line sets the active field; subsequent non-label lines are appended.
+    // This handles cases where Gemini wraps values across multiple lines or uses
+    // bold markdown (e.g. **PLAIN_ENGLISH:**).
+    final plainEnglishRegExp = RegExp(
+      r'\s*(?:\*\*|\*|#)*\s*PLAIN_ENGLISH\s*(?:\*\*|\*)*\s*:\s*(.*)',
+      caseSensitive: false,
+    );
+    final analysisRegExp = RegExp(
+      r'\s*(?:\*\*|\*|#)*\s*ANALYSIS\s*(?:\*\*|\*)*\s*:\s*(.*)',
+      caseSensitive: false,
+    );
+    final tagsRegExp = RegExp(
+      r'\s*(?:\*\*|\*|#)*\s*TAGS\s*(?:\*\*|\*)*\s*:\s*(.*)',
+      caseSensitive: false,
+    );
 
-    final plainEnglishRegExp = RegExp(r'^\s*(?:\*\*|\*|#)*\s*PLAIN_ENGLISH\s*(?:\*\*|\*)*\s*:\s*(.*)$', caseSensitive: false);
-    final analysisRegExp = RegExp(r'^\s*(?:\*\*|\*|#)*\s*ANALYSIS\s*(?:\*\*|\*)*\s*:\s*(.*)$', caseSensitive: false);
-    final tagsRegExp = RegExp(r'^\s*(?:\*\*|\*|#)*\s*TAGS\s*(?:\*\*|\*)*\s*:\s*(.*)$', caseSensitive: false);
+    String? activeField;
+    final plainBuffer = StringBuffer();
+    final analysisBuffer = StringBuffer();
+    final tagsBuffer = StringBuffer();
 
-    final lines = responseText.split('\n');
-    for (final line in lines) {
+    for (final rawLine in responseText.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
       final plainMatch = plainEnglishRegExp.firstMatch(line);
       final analysisMatch = analysisRegExp.firstMatch(line);
       final tagsMatch = tagsRegExp.firstMatch(line);
 
       if (plainMatch != null) {
-        plainEnglish = plainMatch.group(1)?.trim() ?? '';
+        activeField = 'plain';
+        final inline = plainMatch.group(1)?.trim() ?? '';
+        if (inline.isNotEmpty) plainBuffer.write(inline);
       } else if (analysisMatch != null) {
-        analysis = analysisMatch.group(1)?.trim() ?? '';
+        activeField = 'analysis';
+        final inline = analysisMatch.group(1)?.trim() ?? '';
+        if (inline.isNotEmpty) analysisBuffer.write(inline);
       } else if (tagsMatch != null) {
-        final rawTags = tagsMatch.group(1)?.trim() ?? '';
-        tags = rawTags.split(',').map((t) => t.replaceAll(RegExp(r'[*#]'), '').trim()).where((t) => t.isNotEmpty).toList();
+        activeField = 'tags';
+        final inline = tagsMatch.group(1)?.trim() ?? '';
+        if (inline.isNotEmpty) tagsBuffer.write(inline);
+      } else if (activeField != null) {
+        // Continuation line for the current active field.
+        switch (activeField) {
+          case 'plain':
+            plainBuffer.write(' $line');
+          case 'analysis':
+            analysisBuffer.write(' $line');
+          case 'tags':
+            tagsBuffer.write(' $line');
+        }
       }
     }
 
-    if (plainEnglish.isEmpty) {
-      plainEnglish = responseText.trim().isNotEmpty
-          ? responseText.trim()
-          : 'The passage highlights "${selection.targetPhrase}" in context.';
-    }
+    final plainEnglish = plainBuffer.toString().trim();
+    final analysis = analysisBuffer.toString().trim();
+    final rawTags = tagsBuffer.toString().trim();
 
-    if (analysis.isEmpty) {
-      analysis = responseText.trim().isNotEmpty
-          ? responseText.trim()
-          : 'Analysis of "${selection.targetPhrase}" considering surrounding passage context.';
-    }
-
-    if (tags.isEmpty) {
-      tags = ['Book Excerpt', 'AI Analysis'];
-    }
+    final tags = rawTags.isNotEmpty
+        ? rawTags
+            .split(',')
+            .map((t) => t.replaceAll(RegExp(r'[*#]'), '').trim())
+            .where((t) => t.isNotEmpty)
+            .toList()
+        : <String>['Book Excerpt', 'AI Analysis'];
 
     return ReadingEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -162,35 +226,13 @@ TAGS: <3-4 relevant thematic tags>
       author: author,
       chapter: 'Extracted Passage',
       content: selection.targetPhrase,
-      analysis: analysis,
-      plainEnglishMeaning: plainEnglish,
+      analysis: analysis.isNotEmpty
+          ? analysis
+          : 'Analysis of "${selection.targetPhrase}" within the context of $bookTitle by $author.',
+      plainEnglishMeaning: plainEnglish.isNotEmpty
+          ? plainEnglish
+          : 'Plain English explanation for "${selection.targetPhrase}".',
       tags: tags,
-      type: EntryType.quote,
-      isBookmarked: true,
-    );
-  }
-
-  ReadingEntry _buildFallbackReadingEntry(
-    ScannedPassageSelection selection,
-    String bookTitle,
-    String author,
-  ) {
-    final title = bookTitle.isNotEmpty ? bookTitle : 'Scanned Book';
-    final writer = author.isNotEmpty ? author : 'Passage Author';
-    final target = selection.targetPhrase.isNotEmpty ? selection.targetPhrase : 'Selected passage';
-
-    return ReadingEntry(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      date: 'JUST NOW · LIVE SCAN',
-      bookTitle: title,
-      author: writer,
-      chapter: 'Extracted Passage',
-      content: target,
-      analysis:
-          'In "$title", $writer uses the phrase "$target" to convey a key argument within the text. The surrounding context highlights how this idea develops across the excerpt.',
-      plainEnglishMeaning:
-          'In plain terms, "$target" underscores the central point being discussed in this excerpt.',
-      tags: ['Reading Companion', 'Context Analysis', 'Passage Scan'],
       type: EntryType.quote,
       isBookmarked: true,
     );
