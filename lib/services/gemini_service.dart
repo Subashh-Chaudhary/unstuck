@@ -23,7 +23,7 @@ class GeminiService {
 
   GeminiService({
     this.apiKey,
-    this.modelName = 'gemini-1.5-flash',
+    this.modelName = 'gemini-3.6-flash',
   });
 
   /// Default system prompt template for Unstuck reading companion.
@@ -75,11 +75,8 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
 
     final candidateModels = <String>{
       modelName,
-      'gemini-1.5-flash-latest',
-      'gemini-1.5-pro-latest',
-      'gemini-1.5-flash',
-      'gemini-1.5-pro',
-      'gemini-1.0-pro',
+      'gemini-3.6-flash',
+      'gemini-3.1-pro-preview',
     }.toList();
 
     Object? lastError;
@@ -101,7 +98,9 @@ TAGS: <Tag1, Tag2, Tag3, Tag4>
           // Default (~0.9) produces creative but unreliable output.
           generationConfig: GenerationConfig(
             temperature: 0.2,
-            maxOutputTokens: 512,
+            // gemini-3.6-flash uses ~500 thinking tokens internally;
+            // 1024 ensures the actual response text is never truncated.
+            maxOutputTokens: 1024,
           ),
         );
 
