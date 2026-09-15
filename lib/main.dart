@@ -1,25 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'app.dart';
 import 'config/api_config.dart';
-import 'models/reading_entry.dart';
-import 'screens/bookshelf_screen.dart';
-import 'screens/camera_scanner_screen.dart';
-import 'screens/discover_screen.dart';
-import 'screens/explanation_sheet.dart';
-import 'screens/library_screen.dart';
-import 'screens/profile_screen.dart';
-import 'screens/scan/scan_context_sheet.dart';
-import 'screens/splash_screen.dart';
+import 'config/dependency_injection.dart';
 import 'services/connectivity_service.dart';
 import 'services/theme_service.dart';
-import 'theme/app_theme.dart';
-import 'widgets/connectivity_banner.dart';
-import 'widgets/responsive_navigation.dart';
 
-final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
-
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
@@ -38,35 +26,7 @@ void main() async {
   await ThemeService().init();
   await ConnectivityService().init();
 
-  runApp(const UnstuckApp());
-}
-
-class UnstuckApp extends StatelessWidget {
-  const UnstuckApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: ThemeService().themeModeNotifier,
-      builder: (context, themeMode, _) {
-        return MaterialApp(
-          navigatorKey: rootNavigatorKey,
-          title: 'Unstuck - AI Reading Companion',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeMode,
-          builder: (context, child) {
-            return ConnectivityBanner(
-              navigatorKey: rootNavigatorKey,
-              child: child ?? const SizedBox.shrink(),
-            );
-          },
-          home: const SplashScreen(),
-        );
-      },
-    );
-  }
+  runApp(const UnstuckRootApp());
 }
 
 /// The main application shell hosting 5 destinations:
