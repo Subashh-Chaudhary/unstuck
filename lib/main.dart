@@ -3,9 +3,17 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'config/api_config.dart';
-import 'config/dependency_injection.dart';
+import 'features/bookshelf/presentation/views/bookshelf_view.dart';
+import 'features/discover/presentation/views/discover_view.dart';
+import 'features/library/presentation/views/library_view.dart';
+import 'features/profile/presentation/views/profile_view.dart';
+import 'features/scan/presentation/views/scan_view.dart';
+import 'models/reading_entry.dart';
+import 'screens/explanation_sheet.dart';
+import 'screens/scan/scan_context_sheet.dart';
 import 'services/connectivity_service.dart';
 import 'services/theme_service.dart';
+import 'widgets/responsive_navigation.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,11 +38,11 @@ Future<void> main() async {
 }
 
 /// The main application shell hosting 5 destinations:
-/// - Index 0: [LibraryScreen] — personal reading log with saved entries
-/// - Index 1: [DiscoverScreen] — community quotes & highlights (Coming Soon)
-/// - Index 2: Scan (center action pill) — opens [ScanContextSheet] then [CameraScannerScreen]
-/// - Index 3: [BookshelfScreen] — 3 shelves: Currently Reading, Want to Read, Completed
-/// - Index 4: [ProfileScreen] — reading stats, preferences & sign-out
+/// - Index 0: [LibraryView] — personal reading log with saved entries
+/// - Index 1: [DiscoverView] — community quotes & highlights (Coming Soon)
+/// - Index 2: Scan (center action pill) — opens [ScanContextSheet] then [ScanPage]
+/// - Index 3: [BookshelfView] — 3 shelves: Currently Reading, Want to Read, Completed
+/// - Index 4: [ProfileView] — reading stats, preferences & sign-out
 class MainHomeScreen extends StatefulWidget {
   final int initialTabIndex;
 
@@ -74,19 +82,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final scanContext = await ScanContextSheet.show(context);
     if (!mounted || scanContext == null) return;
 
-    // 2. Open CameraScannerScreen with the chosen ScanContext
-    final newEntry = await Navigator.of(context).push<ReadingEntry>(
-      MaterialPageRoute(
-        builder: (_) => CameraScannerScreen(
-          scanContext: scanContext,
-          onScanCompleted: (ReadingEntry entry) {},
-          onOpenSavedHistory: () {
-            setState(() {
-              _currentTabIndex = 0;
-            });
-            Navigator.of(context).pop();
-          },
-        ),
+    // 2. Open ScanPage with the chosen ScanContext
+    final newEntry = await Navigator.of(context).push<ReadingEntry?>(
+      ScanPage.route(
+        scanContext: scanContext,
+        onScanCompleted: (ReadingEntry entry) {},
+        onOpenSavedHistory: () {
+          setState(() {
+            _currentTabIndex = 0;
+          });
+          Navigator.of(context).pop();
+        },
       ),
     );
 
@@ -104,11 +110,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       child: IndexedStack(
         index: _currentTabIndex,
         children: const [
-          LibraryScreen(),
-          DiscoverScreen(),
+          LibraryView(),
+          DiscoverView(),
           SizedBox.shrink(), // Placeholder for Scan action
-          BookshelfScreen(),
-          ProfileScreen(),
+          BookshelfView(),
+          ProfileView(),
         ],
       ),
     );

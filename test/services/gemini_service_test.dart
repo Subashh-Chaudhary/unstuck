@@ -33,7 +33,7 @@ GOOGLE_WEB_CLIENT_ID=test_client_id
       expect(geminiService.modelName, equals('gemini-1.5-flash'));
     });
 
-    test('GeminiService produces structured ReadingEntry matching scanned passage phrase', () async {
+    test('GeminiService produces structured ReadingEntry matching scanned passage phrase', () {
       final geminiService = GeminiService();
 
       const sampleText = '''
@@ -60,7 +60,14 @@ Paragraph 3: Implications for non-locality and cryptography.
         contextAfterCount: 1,
       );
 
-      final entry = await geminiService.analyzePassage(
+      final mockResponse = '''
+PLAIN_ENGLISH: $targetText
+ANALYSIS: Explaining quantum physics in Quantum Physics Explained by Niels Bohr.
+TAGS: Physics, Entanglement, Quantum
+''';
+
+      final entry = geminiService.parseGeminiResponse(
+        responseText: mockResponse,
         selection: selection,
         bookTitle: 'Quantum Physics Explained',
         author: 'Niels Bohr',
@@ -71,6 +78,28 @@ Paragraph 3: Implications for non-locality and cryptography.
       expect(entry.author, equals('Niels Bohr'));
       expect(entry.plainEnglishMeaning, contains(targetText));
       expect(entry.analysis, contains('Quantum Physics Explained'));
+      expect(entry.tags, contains('Physics'));
+    });
+
+    test('GeminiService throws GeminiServiceException on invalid API key live call', () async {
+      final geminiService = GeminiService(apiKey: 'invalid_key');
+      final paragraphs = ParagraphExtractor.parseRawText('Sample text');
+      final selection = ScannedPassageSelection(
+        imagePath: 'test.jpg',
+        fullPageText: 'Sample text',
+        allParagraphs: paragraphs,
+        targetPhrase: 'Sample text',
+        targetParagraphIndex: 0,
+        selectedLineIndices: {0},
+        contextBeforeCount: 0,
+        contextAfterCount: 0,
+      );
+
+      expect(
+        () => geminiService.analyzePassage(selection: selection),
+        throwsA(isA<GeminiServiceException>()),
+      );
     });
   });
 }
+

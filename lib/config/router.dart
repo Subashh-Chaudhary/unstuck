@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../screens/login_screen.dart';
-import '../screens/splash_screen.dart';
-import '../screens/onboarding/preference_onboarding_screen.dart';
+import '../features/auth/presentation/views/login_view.dart';
+import '../features/onboarding/presentation/views/onboarding_view.dart';
 import '../main.dart';
+import '../screens/splash_screen.dart';
 
 class AppRouter {
   static const String splash = '/';
@@ -16,9 +16,9 @@ class AppRouter {
       case splash:
         return MaterialPageRoute(builder: (_) => const SplashScreen());
       case login:
-        return MaterialPageRoute(builder: (_) => const LoginScreen());
+        return MaterialPageRoute(builder: (_) => const LoginPage());
       case onboarding:
-        return MaterialPageRoute(builder: (_) => const PreferenceOnboardingScreen());
+        return MaterialPageRoute(builder: (_) => const PreferenceOnboardingPage());
       case home:
         return MaterialPageRoute(builder: (_) => const MainHomeScreen());
       default:

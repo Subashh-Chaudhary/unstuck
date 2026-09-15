@@ -124,7 +124,7 @@ TAGS: <3-4 relevant thematic tags>
         final responseText = response.text ?? '';
 
         if (responseText.isNotEmpty) {
-          return _parseGeminiResponse(
+          return parseGeminiResponse(
             responseText: responseText,
             selection: selection,
             bookTitle: bookTitle,
@@ -153,7 +153,7 @@ TAGS: <3-4 relevant thematic tags>
     throw GeminiServiceException(errorMessage);
   }
 
-  ReadingEntry _parseGeminiResponse({
+  ReadingEntry parseGeminiResponse({
     required String responseText,
     required ScannedPassageSelection selection,
     required String bookTitle,

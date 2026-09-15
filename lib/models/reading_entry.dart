@@ -76,6 +76,37 @@ class ReadingEntry {
     };
   }
 
+  ReadingEntry copyWith({
+    String? id,
+    String? date,
+    String? bookTitle,
+    String? author,
+    String? chapter,
+    String? content,
+    String? phonetic,
+    String? word,
+    String? analysis,
+    String? plainEnglishMeaning,
+    List<String>? tags,
+    EntryType? type,
+    bool? isBookmarked,
+  }) {
+    return ReadingEntry(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      bookTitle: bookTitle ?? this.bookTitle,
+      author: author ?? this.author,
+      chapter: chapter ?? this.chapter,
+      content: content ?? this.content,
+      phonetic: phonetic ?? this.phonetic,
+      word: word ?? this.word,
+      analysis: analysis ?? this.analysis,
+      plainEnglishMeaning: plainEnglishMeaning ?? this.plainEnglishMeaning,
+      tags: tags ?? this.tags,
+      type: type ?? this.type,
+      isBookmarked: isBookmarked ?? this.isBookmarked,
+    );
+  }
 
   static List<ReadingEntry> initialEntries() {
     return [

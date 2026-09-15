@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:unstuck/main.dart';
+import 'package:unstuck/app.dart';
 
 void main() {
   testWidgets('UnstuckApp renders splash screen and transitions to MainShell', (WidgetTester tester) async {
-    await tester.pumpWidget(const UnstuckApp());
+    await tester.pumpWidget(const UnstuckRootApp());
 
     // Initially shows splash screen title
     expect(find.text('UNSTUCK'), findsOneWidget);
