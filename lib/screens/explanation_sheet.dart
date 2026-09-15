@@ -133,7 +133,7 @@ class _ExplanationSheetState extends State<ExplanationSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width >= 900;
     final isModal = widget.onClose != null;
     final entry = widget.entry;
@@ -191,7 +191,7 @@ class _ExplanationSheetState extends State<ExplanationSheet> {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 24,
-                isModal ? 6 : MediaQuery.of(context).padding.top + 20,
+                isModal ? 6 : MediaQuery.paddingOf(context).top + 20,
                 24,
                 14,
               ),

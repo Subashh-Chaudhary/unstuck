@@ -118,7 +118,7 @@ class _ScanContextSheetState extends State<ScanContextSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final bottomPad = MediaQuery.of(context).viewInsets.bottom;
+    final bottomPad = MediaQuery.viewInsetsOf(context).bottom;
 
     return Container(
       decoration: BoxDecoration(

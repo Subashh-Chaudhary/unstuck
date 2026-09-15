@@ -31,7 +31,7 @@ class ResponsiveNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= 900;
     final isTablet = width >= 600 && width < 900;
 

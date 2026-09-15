@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/reading_entry.dart';
 import '../services/reading_entries_service.dart';
@@ -21,6 +22,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final ReadingEntriesService _service = ReadingEntriesService();
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   List<ReadingEntry> _entries = [];
   bool _isLoading = true;
@@ -45,6 +47,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _searchController.dispose();
+    _searchDebounce?.cancel();
     super.dispose();
   }
 
@@ -117,7 +120,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _onSearchChanged(String val) {
     setState(() => _searchQuery = val);
-    _loadEntries(refresh: true);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) {
+        _loadEntries(refresh: true);
+      }
+    });
   }
 
   void _toggleBookmark(ReadingEntry entry) {

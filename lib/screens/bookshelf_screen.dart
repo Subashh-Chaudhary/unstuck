@@ -39,15 +39,16 @@ class _BookshelfScreenState extends State<BookshelfScreen>
       _books.where((b) => b.status == status).toList();
 
   Future<void> _updateStatus(UserBook book, ReadingStatus status) async {
-    setState(() => book = UserBook(
-          userBookId: book.userBookId,
-          bookId: book.bookId,
-          title: book.title,
-          author: book.author,
-          status: status,
-          coverUrl: book.coverUrl,
-        ));
-    await _service.updateStatus(book.userBookId, status);
+    final updatedBook = book.copyWith(status: status);
+    final index = _books.indexWhere((b) => b.userBookId == book.userBookId);
+
+    if (index != -1) {
+      setState(() {
+        _books[index] = updatedBook;
+      });
+    }
+
+    await _service.updateStatus(updatedBook.userBookId, status);
     await _loadBooks();
   }
 

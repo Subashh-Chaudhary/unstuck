@@ -132,10 +132,14 @@ class ConnectivityService {
     }
   }
 
-  /// Disposes the service listener and streams (primarily used in tests).
+  /// Disposes the service listener and streams (primarily used in tests or app teardown).
+  /// Keep the singleton notifiers alive for the app lifecycle; only release the stream subscription.
   void dispose() {
     _subscription?.cancel();
     _subscription = null;
     _isInitialized = false;
+    if (!_connectivityStreamController.isClosed) {
+      _connectivityStreamController.close();
+    }
   }
 }

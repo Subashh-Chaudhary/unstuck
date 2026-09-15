@@ -212,10 +212,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
       _activeScannedLines = null;
     });
 
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width >= 900;
-    final paddingTop = MediaQuery.of(context).padding.top;
-    final paddingBottom = MediaQuery.of(context).padding.bottom;
+    final paddingTop = MediaQuery.paddingOf(context).top;
+    final paddingBottom = MediaQuery.paddingOf(context).bottom;
     final topHeaderHeight = paddingTop + 60.0;
     final bottomPanelHeight = isDesktop ? 160.0 : (paddingBottom + 190.0);
     final availableHeight = size.height - topHeaderHeight - bottomPanelHeight;
@@ -383,10 +383,10 @@ class _CameraScannerScreenState extends State<CameraScannerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width >= 900;
-    final paddingTop = MediaQuery.of(context).padding.top;
-    final paddingBottom = MediaQuery.of(context).padding.bottom;
+    final paddingTop = MediaQuery.paddingOf(context).top;
+    final paddingBottom = MediaQuery.paddingOf(context).bottom;
 
     // Focused narrow viewfinder aperture height for scanning specific paragraph excerpts
     final frameWidth = isDesktop ? 680.0 : size.width * 0.90;
