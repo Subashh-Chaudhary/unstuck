@@ -30,9 +30,8 @@ class OcrService {
         final inputImage = InputImage.fromFilePath(imagePath);
         final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
 
-        final allLines = <ParsedTextLine>[];
-        int globalLineIndex = 0;
-
+        // Collect all lines from ML Kit (order is NOT guaranteed to be reading order).
+        final rawLines = <ParsedTextLine>[];
         for (final block in recognizedText.blocks) {
           for (final line in block.lines) {
             final words = line.elements.map((e) => ParsedWord(
@@ -40,8 +39,8 @@ class OcrService {
               boundingBox: e.boundingBox,
             )).toList();
 
-            allLines.add(ParsedTextLine(
-              index: globalLineIndex++,
+            rawLines.add(ParsedTextLine(
+              index: 0, // Placeholder; reassigned after spatial sort below.
               text: line.text,
               boundingBox: line.boundingBox,
               paragraphIndex: 0,
@@ -49,6 +48,27 @@ class OcrService {
             ));
           }
         }
+
+        // Sort spatially (top-to-bottom, then left-to-right) so reading order
+        // is correct regardless of the order ML Kit returned blocks.
+        rawLines.sort((a, b) {
+          final yDiff = a.boundingBox.top.compareTo(b.boundingBox.top);
+          if (yDiff.abs() > 12) return yDiff;
+          return a.boundingBox.left.compareTo(b.boundingBox.left);
+        });
+
+        // Assign globalLineIndex in reading order.
+        final allLines = rawLines
+            .asMap()
+            .entries
+            .map((e) => ParsedTextLine(
+                  index: e.key,
+                  text: e.value.text,
+                  boundingBox: e.value.boundingBox,
+                  paragraphIndex: 0,
+                  words: e.value.words,
+                ))
+            .toList();
 
         if (allLines.isNotEmpty) {
           List<ParsedTextLine> framedLines = allLines;
@@ -173,7 +193,13 @@ class OcrService {
               return verticalRatio >= 0.6 &&
                      horizCenter >= cropXMin &&
                      horizCenter <= cropXMax;
-            }).toList();
+            }).toList()
+            // Re-sort after filtering to preserve top-to-bottom reading order.
+            ..sort((a, b) {
+              final yDiff = a.boundingBox.top.compareTo(b.boundingBox.top);
+              if (yDiff.abs() > 12) return yDiff;
+              return a.boundingBox.left.compareTo(b.boundingBox.left);
+            });
           }
 
           if (framedLines.isNotEmpty) {

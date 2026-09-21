@@ -13,9 +13,9 @@ class ParagraphExtractor {
         // Sort by spatial position (top-to-bottom, left-to-right) rather than
         // ML Kit insertion order, which is NOT guaranteed to be reading order.
         final yDiff = a.boundingBox.top.compareTo(b.boundingBox.top);
-        // Use an 8-pixel tolerance: lines within 8px of the same Y are treated
-        // as being on the same row and broken by their X position.
-        if (yDiff.abs() > 8) return yDiff;
+        // Use a 15-pixel tolerance: camera scans are slightly skewed so lines
+        // on the same row can differ in their top Y by more than 8px.
+        if (yDiff.abs() > 15) return yDiff;
         return a.boundingBox.left.compareTo(b.boundingBox.left);
       });
 
@@ -29,9 +29,13 @@ class ParagraphExtractor {
       final prevHeight = prevLine.boundingBox.height > 0 ? prevLine.boundingBox.height : 16.0;
       final verticalGap = currLine.boundingBox.top - prevLine.boundingBox.bottom;
 
-      // If gap exceeds 1.2x line height (book-appropriate threshold) or lines
-      // significantly overlap vertically (multi-column / mis-sorted), start a new paragraph.
-      if (verticalGap > prevHeight * 1.2 || verticalGap < -prevHeight * 0.3) {
+      // A paragraph break occurs when the vertical gap between two consecutive
+      // lines exceeds 1.5× the previous line's height. This is deliberately
+      // generous: normal inter-line leading in books is ~1.2–1.4× line height,
+      // so 1.5× reliably separates true paragraph breaks without splitting
+      // tightly-set body text. We also start a new paragraph when lines
+      // significantly overlap vertically (multi-column / mis-sorted text).
+      if (verticalGap > prevHeight * 1.5 || verticalGap < -prevHeight * 0.3) {
         paragraphs.add(_createParagraphFromGroup(paragraphs.length, currentGroup));
         currentGroup = [currLine];
       } else {
